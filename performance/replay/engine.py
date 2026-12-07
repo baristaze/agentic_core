@@ -259,7 +259,9 @@ class Engine:
         self.storage = storage
         self.infra = counted(infra, self.counts)
         self.twins = {p: Twin(p, words, self.counts) for p in ProviderName}
-        integrations = IntegrationsOverImpl(IdentityProviderAbsentImpl(), ModelProvidersOverImpl(self.twins))
+        integrations = IntegrationsOverImpl(
+            IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), ModelProvidersOverImpl(self.twins)
+        )
         self.container = RunnerContainer.over(
             settings, storage, self.infra, integrations, agent_kinds=(KIND,), tool_catalog=tools(words)
         )

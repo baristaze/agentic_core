@@ -12,7 +12,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from api_support import OWNER, TOTP_KEY, client_over, enrol_operator, seed_request, sign_in_as
+from api_support import OWNER, client_over, seed_request, sign_in_as, signed_in_operator
 
 from acme.om.base import new_id, utcnow
 from acme.om.context import OperatorRole
@@ -34,7 +34,6 @@ def settings_over_postgres(tmp_path: Path) -> ApiSettings:
             "buckets_root": tmp_path / "buckets",
             "queues_backend": "memory",
             "secrets_backend": "local",
-            "totp_encryption_key": TOTP_KEY,
             "sentry_dsn": None,
             "otel_endpoint": None,
             "identity_provider": "twin",
@@ -104,7 +103,7 @@ async def test_a_read_operator_reads_a_sessions_usage_and_nobody_else_does(
         assert await ledger.append_usage_record(
             other_org, a_record(other_session, new_id(), 9_000, 9_000)
         )
-        reader, _ = await enrol_operator(
+        reader = await signed_in_operator(
             client, container, f"sup-{new_id().hex[-8:]}@example.test", OperatorRole.READ
         )
         path = f"/v1/admin/orgs/{org_id}/agent-sessions/{session}/usage"

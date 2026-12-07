@@ -411,7 +411,9 @@ def loop_over(
     providers = ModelProvidersOverImpl(
         {ProviderName.ANTHROPIC: anthropic, ProviderName.OPENAI: openai}
     )
-    integrations = IntegrationsOverImpl(IdentityProviderAbsentImpl(), providers)
+    integrations = IntegrationsOverImpl(
+        IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), providers
+    )
     catalog = tools()
     jobs = {"build": Build(), "compute": Build("compute", rate=3_600_000)}
     every = (*catalog.values(), *jobs.values(), *extra)

@@ -90,7 +90,9 @@ def providers() -> ModelProvidersInterface:
 
 @pytest.fixture
 def container(tmp_path: Path, providers: ModelProvidersInterface) -> AppContainer:
-    integrations = IntegrationsOverImpl(IdentityProviderTwinImpl(), providers)
+    integrations = IntegrationsOverImpl(
+        IdentityProviderTwinImpl(), IdentityProviderTwinImpl(project="operators"), providers
+    )
     return build_container(
         tmp_path, integrations=integrations, agent_kinds=(BUILDER,), tool_catalog=(Lookup(),)
     )

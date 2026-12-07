@@ -164,7 +164,9 @@ def container(
 ) -> AppContainer:
     return build_container(
         tmp_path,
-        integrations=IntegrationsOverImpl(IdentityProviderTwinImpl(), providers),
+        integrations=IntegrationsOverImpl(
+            IdentityProviderTwinImpl(), IdentityProviderTwinImpl(project="operators"), providers
+        ),
         agent_kinds=(READER, WORKED),
         tool_catalog=tuple(tools.values()),
     )

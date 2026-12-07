@@ -66,7 +66,7 @@ async def test_recovery_and_the_sweep_leave_a_request_kinds_session_alone(
         ),
         storage,
         infra,
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), providers),
+        IntegrationsOverImpl(IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), providers),
         agent_kinds=(READER,),
         tool_catalog=(slow,),
     )
@@ -125,7 +125,7 @@ async def test_a_loop_item_for_a_request_kinds_session_is_completed_unrun(
         ),
         storage,
         infra,
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), providers),
+        IntegrationsOverImpl(IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), providers),
         agent_kinds=(READER,),
         tool_catalog=(Lookup("slow", holds=True, workspace=False),),
     )
