@@ -149,7 +149,7 @@ class Engine:
         self.managers = build_managers(
             self.storage,
             InfraLocalImpl(folder),
-            integrations=IntegrationsOverImpl(IdentityProviderAbsentImpl(), self.providers),
+            integrations=IntegrationsOverImpl(IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), self.providers),
             agent_root_options=AgentRootOptions(
                 agent_kinds=(FIXER, REVIEWER),
                 principal_context=as_member,

@@ -149,7 +149,11 @@ def container(tmp_path: Path) -> AppContainer:
     invitation routes send through."""
     return build_container(
         tmp_path,
-        integrations=IntegrationsOverImpl(IdentityProviderTwinImpl(), absent_model_providers()),
+        integrations=IntegrationsOverImpl(
+            IdentityProviderTwinImpl(),
+            IdentityProviderTwinImpl(project="operators"),
+            absent_model_providers(),
+        ),
     )
 
 

@@ -171,7 +171,9 @@ async def test_a_runner_that_lacks_the_kind_leaves_the_loop_to_a_retry(tmp_path:
         settings(),
         storage,
         infra,
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), scripted_model_providers()),
+        IntegrationsOverImpl(
+            IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), scripted_model_providers()
+        ),
         agent_kinds=ABSENT,
         tool_catalog=TOOLS,
     )
@@ -179,7 +181,9 @@ async def test_a_runner_that_lacks_the_kind_leaves_the_loop_to_a_retry(tmp_path:
         settings(),
         storage,
         infra,
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), scripted_model_providers()),
+        IntegrationsOverImpl(
+            IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), scripted_model_providers()
+        ),
     )
     owner, _ = await api.managers.tenancy.bootstrap(
         RequestContext(request_id=new_id(), app=APP), "Ajax", "ajax", "ann@example.test", "Ann"
@@ -246,7 +250,9 @@ async def test_a_tenants_running_loop_leaves_its_wake_to_the_capped_maintenance_
         settings(),
         storage,
         infra,
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), scripted_model_providers()),
+        IntegrationsOverImpl(
+            IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), scripted_model_providers()
+        ),
         agent_kinds=ABSENT,
         tool_catalog=TOOLS,
     )
@@ -333,7 +339,7 @@ def runner_over(tmp_path: Path) -> RunnerContainer:
         settings(),
         StorageMemoryImpl(),
         InfraLocalImpl(tmp_path),
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), providers),
+        IntegrationsOverImpl(IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), providers),
         agent_kinds=ABSENT,
         tool_catalog=TOOLS,
     )
@@ -457,7 +463,9 @@ async def test_a_call_made_on_what_a_key_said_runs_no_higher_than_the_key(
         settings(),
         StorageMemoryImpl(),
         InfraLocalImpl(tmp_path),
-        IntegrationsOverImpl(IdentityProviderAbsentImpl(), scripted_model_providers()),
+        IntegrationsOverImpl(
+            IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), scripted_model_providers()
+        ),
         agent_kinds=(ASKING,),
         tool_catalog=(whoami,),
     )
@@ -622,7 +630,9 @@ def test_a_runner_booted_through_main_reads_an_attachment_with_the_products_read
     monkeypatch.setattr(
         runner_container,
         "IntegrationsConfiguredImpl",
-        lambda *_: IntegrationsOverImpl(IdentityProviderAbsentImpl(), providers),
+        lambda *_: IntegrationsOverImpl(
+            IdentityProviderAbsentImpl(), IdentityProviderAbsentImpl(), providers
+        ),
     )
 
     assert runner_main.main(["serve"], agent_kinds=(READING,), attachment_reader=reader) == 0

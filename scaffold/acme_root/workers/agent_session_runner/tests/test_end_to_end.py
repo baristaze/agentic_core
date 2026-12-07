@@ -212,7 +212,11 @@ async def stack(emptied: None, tmp_path: Path) -> AsyncIterator[Stack]:
         settings,
         postgres_storage(settings),
         InfraConfiguredImpl(settings),
-        IntegrationsOverImpl(IdentityProviderTwinImpl(), absent_model_providers()),
+        IntegrationsOverImpl(
+            IdentityProviderTwinImpl(),
+            IdentityProviderTwinImpl(project="operators"),
+            absent_model_providers(),
+        ),
         agent_kinds=KINDS,
         tool_catalog=TOOLS,
     )

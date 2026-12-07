@@ -164,7 +164,9 @@ def stack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Stack]:
     twin = IdentityProviderTwinImpl()
     container = build_container(
         tmp_path,
-        integrations=IntegrationsOverImpl(twin, absent_model_providers()),
+        integrations=IntegrationsOverImpl(
+            twin, IdentityProviderTwinImpl(project="operators"), absent_model_providers()
+        ),
         agent_kinds=(ASSISTANT,),
     )
     _, org = run(

@@ -30,7 +30,10 @@ def twin() -> IdentityProviderTwinImpl:
 @pytest.fixture
 def container(tmp_path: Path, twin: IdentityProviderTwinImpl) -> AppContainer:
     return build_container(
-        tmp_path, integrations=IntegrationsOverImpl(twin, absent_model_providers())
+        tmp_path,
+        integrations=IntegrationsOverImpl(
+            twin, IdentityProviderTwinImpl(project="operators"), absent_model_providers()
+        ),
     )
 
 

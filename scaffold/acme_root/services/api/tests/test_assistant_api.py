@@ -51,7 +51,9 @@ def providers() -> ModelProvidersInterface:
 def container(tmp_path: Path, providers: ModelProvidersInterface) -> AppContainer:
     return build_container(
         tmp_path,
-        integrations=IntegrationsOverImpl(IdentityProviderTwinImpl(), providers),
+        integrations=IntegrationsOverImpl(
+            IdentityProviderTwinImpl(), IdentityProviderTwinImpl(project="operators"), providers
+        ),
         environment="local",
     )
 
