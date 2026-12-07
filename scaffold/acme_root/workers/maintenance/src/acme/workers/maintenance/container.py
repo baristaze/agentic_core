@@ -7,7 +7,10 @@ from datetime import timedelta
 
 from acme.infra.impl.configured import InfraConfiguredImpl
 from acme.infra.root import InfraInterface
-from acme.integrations.identity import IdentityProviderInterface
+from acme.integrations.identity import (
+    IdentityProviderInterface,
+    OperatorIdentityProviderInterface,
+)
 from acme.integrations.identity.twin import IdentityProviderTwinImpl
 from acme.integrations.impl.configured import IntegrationsConfiguredImpl, IntegrationsOverImpl
 from acme.integrations.model_providers.registry import absent_model_providers
@@ -77,7 +80,6 @@ def worker_managers(
         TenancyOptions(
             retention=timedelta(days=settings.tenancy_retention_days),
             ticket_retention=timedelta(hours=settings.socket_ticket_retention_hours),
-            sign_in_delay_retention=timedelta(hours=settings.sign_in_delay_retention_hours),
             purge_batch=batch,
         ),
         integrations=integrations,
@@ -132,6 +134,10 @@ class WorkerContainer:
     def identity_provider(self) -> IdentityProviderInterface:
         return self.integrations.get_identity_provider()
 
+    @property
+    def operator_identity_provider(self) -> OperatorIdentityProviderInterface:
+        return self.integrations.get_operator_identity_provider()
+
     @classmethod
     def build(cls, settings: MaintenanceSettings) -> WorkerContainer:
         # The worker is the one process that purges a history, so the one
@@ -145,7 +151,9 @@ class WorkerContainer:
         infra = InfraConfiguredImpl(settings)
         # The worker signs nobody in. It deletes a deleted account's person,
         # and a deleted org's organization, at the identity provider, so it
-        # holds it, refused as the API's is.
+        # holds it, refused as the API's is. Of the operators' project it
+        # holds the client id alone, which names the project's issuer: the
+        # project's events it applies end only that issuer's tokens.
         integrations = IntegrationsConfiguredImpl(
             settings, settings.environment, settings.is_cloud_environment
         )
@@ -169,7 +177,9 @@ class WorkerContainer:
             {"_env_file": None, "environment": "test", "worker_id": "maintenance-test"}
         )
         integrations = integrations or IntegrationsOverImpl(
-            IdentityProviderTwinImpl(), absent_model_providers()
+            IdentityProviderTwinImpl(),
+            IdentityProviderTwinImpl(project="operators"),
+            absent_model_providers(),
         )
         return cls(
             settings,

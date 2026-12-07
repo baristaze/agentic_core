@@ -29,7 +29,7 @@ folder:
 | `queue` | One SQS queue and dead-letter queue per `acme.infra.queues.Queues` member |
 | `buckets` | One private versioned bucket per `acme.infra.buckets.Buckets` member |
 | `keys` | The policy that lets the task roles use the account's session key |
-| `secrets` | The five database URLs, the TOTP key, the edge secret, the error tracker's DSN, the WorkOS API key and webhook secret, the operator token secrets, the application secrets policy |
+| `secrets` | The five database URLs, the edge secret, the error tracker's DSN, each WorkOS application's API key and webhook secret (the customers' and the operators'), the operator token secrets, the application secrets policy |
 | `load_balancer` | The API's load balancer: HTTPS, and HTTP redirects |
 | `static_site` | A private bucket behind CloudFront, under security headers; called for the portal and for the company site |
 | `certificate` | A DNS-validated certificate for one name |
@@ -102,8 +102,10 @@ aws secretsmanager put-secret-value \
 aws ecs update-service --cluster acme-staging --service api --force-new-deployment
 ```
 
-The secrets are `workos_api_key`, `workos_webhook_secret`, and
-`sentry_dsn`. The DSN is the product's one tracker project, the same in
+The secrets are `workos_api_key`, `workos_webhook_secret`,
+`workos_operators_api_key`, `workos_operators_webhook_secret`, and
+`sentry_dsn`. The operators' key reaches the grant task alone, which reads
+it at its next run, so it needs no roll. The DSN is the product's one tracker project, the same in
 every environment; each event carries its environment. The portal's DSN
 is `portal_sentry_dsn`, which the deploy workflows pass from the
 `PORTAL_SENTRY_DSN` variable of the GitHub environment.
