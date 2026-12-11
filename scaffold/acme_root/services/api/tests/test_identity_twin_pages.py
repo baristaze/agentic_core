@@ -24,6 +24,7 @@ from acme.integrations.identity.twin import (
 )
 from acme.integrations.identity.workos import IdentityProviderWorkOSImpl
 from acme.integrations.impl.configured import IntegrationsOverImpl
+from acme.integrations.model_providers.registry import absent_model_providers
 from acme.services.api.app import create_app
 from acme.services.api.container import AppContainer
 
@@ -43,7 +44,9 @@ def container(tmp_path: Path, twin: IdentityProviderTwinImpl) -> AppContainer:
     return build_container(
         tmp_path,
         environment="local",
-        integrations=IntegrationsOverImpl(twin, IdentityProviderTwinImpl(project="operators")),
+        integrations=IntegrationsOverImpl(
+            twin, IdentityProviderTwinImpl(project="operators"), absent_model_providers()
+        ),
     )
 
 
@@ -211,7 +214,7 @@ async def test_the_twins_pages_answer_404_with_any_other_provider_or_in_a_deploy
         tmp_path,
         environment=environment,
         integrations=IntegrationsOverImpl(
-            provider(), IdentityProviderTwinImpl(project="operators")
+            provider(), IdentityProviderTwinImpl(project="operators"), absent_model_providers()
         ),
         # A deployed environment's own https callbacks, which a local one takes too.
         sign_in_redirect_uris=["https://app.example/auth/callback"],
