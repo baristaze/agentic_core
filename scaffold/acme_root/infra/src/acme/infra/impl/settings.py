@@ -72,7 +72,7 @@ class InfraSettings(AgentInfraSettings):
 
     cache_backend: Literal["memory", "valkey"] = "memory"
     topics_backend: Literal["memory", "valkey"] = "memory"
-    valkey_url: str = "valkey://127.0.0.1:56379/0"
+    valkey_url: str = "valkey://127.0.0.1:56389/0"
 
     # The one breaker in front of Valkey, shared by every cache scope and the
     # topic publisher. A Valkey that is down answers every call with the whole

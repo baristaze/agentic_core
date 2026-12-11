@@ -30,14 +30,14 @@ knob names its port as a number, so it changes with the port
 |---------|---------------|--------------------|---------|
 | portal | `ACME_PORTAL_PORT`, 55173 | `portal:8080` | `/login` through WorkOS once `ACME_WORKOS_API_KEY` is set, as a seeded person after `make seed`; with `ACME_IDENTITY_PROVIDER=twin` in `.env`, through the twin's own page, as the address typed there |
 | api (`/docs`, `/metrics`, `/healthz`) | `ACME_PORT`, 8000 | `api:8000` | |
-| postgres-core | `ACME_POSTGRES_CORE_PORT`, 55432 | `postgres-core:5432` | database `acme`; the logins are below |
-| postgres-activity | `ACME_POSTGRES_ACTIVITY_PORT`, 55433 | `postgres-activity:5432` | as above |
-| postgres-queue | `ACME_POSTGRES_QUEUE_PORT`, 55434 | `postgres-queue:5432` | as above |
-| postgres-admin | `ACME_POSTGRES_ADMIN_PORT`, 55435 | `postgres-admin:5432` | as above |
-| valkey | `ACME_VALKEY_PORT`, 56379 | `valkey:6379` | none |
-| elasticmq (SQS) | `ACME_ELASTICMQ_PORT`, 59324 | `elasticmq:9324` | any key |
-| minio (S3) | `ACME_MINIO_PORT`, 59000 | `minio:9000` | `acme` / `acme-minio-local` |
-| MinIO console | `ACME_MINIO_CONSOLE_PORT`, 59001 | | `acme` / `acme-minio-local` |
+| postgres-core | `ACME_POSTGRES_CORE_PORT`, 55442 | `postgres-core:5432` | database `acme`; the logins are below |
+| postgres-activity | `ACME_POSTGRES_ACTIVITY_PORT`, 55443 | `postgres-activity:5432` | as above |
+| postgres-queue | `ACME_POSTGRES_QUEUE_PORT`, 55444 | `postgres-queue:5432` | as above |
+| postgres-admin | `ACME_POSTGRES_ADMIN_PORT`, 55445 | `postgres-admin:5432` | as above |
+| valkey | `ACME_VALKEY_PORT`, 56389 | `valkey:6379` | none |
+| elasticmq (SQS) | `ACME_ELASTICMQ_PORT`, 59334 | `elasticmq:9324` | any key |
+| minio (S3) | `ACME_MINIO_PORT`, 59010 | `minio:9000` | `acme` / `acme-minio-local` |
+| MinIO console | `ACME_MINIO_CONSOLE_PORT`, 59011 | | `acme` / `acme-minio-local` |
 | pgweb | `ACME_PGWEB_PORT`, 58081 | | none; opens on core, and its connect dialog holds a bookmark per role |
 | Valkey Admin | `ACME_VALKEY_ADMIN_PORT`, 58080 | | none; connect to host `valkey`, port `6379` |
 | ElasticMQ UI | `ACME_ELASTICMQ_UI_PORT`, 53000 | | none |
