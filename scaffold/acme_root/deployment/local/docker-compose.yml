@@ -45,7 +45,7 @@ services:
   postgres-core:
     <<: *postgres
     ports:
-      - "127.0.0.1:${ACME_POSTGRES_CORE_PORT:-55432}:5432"
+      - "127.0.0.1:${ACME_POSTGRES_CORE_PORT:-55442}:5432"
     volumes:
       - postgres-core:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -53,7 +53,7 @@ services:
   postgres-activity:
     <<: *postgres
     ports:
-      - "127.0.0.1:${ACME_POSTGRES_ACTIVITY_PORT:-55433}:5432"
+      - "127.0.0.1:${ACME_POSTGRES_ACTIVITY_PORT:-55443}:5432"
     volumes:
       - postgres-activity:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -61,7 +61,7 @@ services:
   postgres-queue:
     <<: *postgres
     ports:
-      - "127.0.0.1:${ACME_POSTGRES_QUEUE_PORT:-55434}:5432"
+      - "127.0.0.1:${ACME_POSTGRES_QUEUE_PORT:-55444}:5432"
     volumes:
       - postgres-queue:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -69,7 +69,7 @@ services:
   postgres-admin:
     <<: *postgres
     ports:
-      - "127.0.0.1:${ACME_POSTGRES_ADMIN_PORT:-55435}:5432"
+      - "127.0.0.1:${ACME_POSTGRES_ADMIN_PORT:-55445}:5432"
     volumes:
       - postgres-admin:/var/lib/postgresql
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
@@ -77,7 +77,7 @@ services:
   valkey:
     image: valkey/valkey:9.1-alpine
     ports:
-      - "127.0.0.1:${ACME_VALKEY_PORT:-56379}:6379"
+      - "127.0.0.1:${ACME_VALKEY_PORT:-56389}:6379"
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 2s
@@ -87,7 +87,7 @@ services:
   elasticmq:
     image: softwaremill/elasticmq-native:1.7.1
     ports:
-      - "127.0.0.1:${ACME_ELASTICMQ_PORT:-59324}:9324"
+      - "127.0.0.1:${ACME_ELASTICMQ_PORT:-59334}:9324"
     volumes:
       # The queues and their dead-letter queues, as the cloud declares them.
       - ./elasticmq/elasticmq.conf:/opt/elasticmq.conf:ro
@@ -110,8 +110,8 @@ services:
       MINIO_ROOT_USER: acme
       MINIO_ROOT_PASSWORD: acme-minio-local
     ports:
-      - "127.0.0.1:${ACME_MINIO_PORT:-59000}:9000"
-      - "127.0.0.1:${ACME_MINIO_CONSOLE_PORT:-59001}:9001"
+      - "127.0.0.1:${ACME_MINIO_PORT:-59010}:9000"
+      - "127.0.0.1:${ACME_MINIO_CONSOLE_PORT:-59011}:9001"
     volumes:
       - minio:/data
     healthcheck:
