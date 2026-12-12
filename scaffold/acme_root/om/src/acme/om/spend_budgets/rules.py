@@ -1,7 +1,8 @@
-"""Pure rules of budgets: the window a time falls in, a call's worst case, the
-breaches of a hold, how a hold settles, the park a refusal asks for, and
-the rollups of usage records. Values in, values out; no clock, no storage. Both ledger impls ask
-`breaches` under their lock before they write."""
+"""Pure rules of budgets: an agent kind's scope, the window a time falls in,
+a call's worst case, the breaches of a hold, how a hold settles, the park a
+refusal asks for, and the rollups of usage records. Values in, values out;
+no clock, no storage. Both ledger impls ask `breaches` under their lock
+before they write."""
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
@@ -13,7 +14,13 @@ from acme.om.spend_budgets.pricing import ModelPrice, Rates
 from acme.om.spend_budgets.types.amount import NOTHING, Amount, AmountUnit, Spend
 from acme.om.spend_budgets.types.exposure import CacheWrite, CallShape
 from acme.om.spend_budgets.types.spend_breach import Refusal, SpendBreach, SpendBreachAction
-from acme.om.spend_budgets.types.spend_budget import SpendBudget, SpendBudgetWindow, WindowKind
+from acme.om.spend_budgets.types.spend_budget import (
+    SpendBudget,
+    SpendBudgetScope,
+    SpendBudgetScopeKind,
+    SpendBudgetWindow,
+    WindowKind,
+)
 from acme.om.spend_budgets.types.spend_hold import (
     Bill,
     Billed,
@@ -44,6 +51,19 @@ settles when the call ends, and a settlement frees the room it held."""
 
 SpendTallyKey = tuple[UUID, datetime]
 """A line's tally: its budget and the start of its window."""
+
+
+# Scopes.
+
+
+def agent_kind_scope(org_id: UUID, kind: str) -> SpendBudgetScope:
+    """The scope of one agent kind's sessions in one tenant: its key names
+    the tenant's id, then the kind's name, so a budget made on it binds that
+    kind's calls in that tenant, every version of the kind alike, and the
+    same name in another tenant is another key. The gate charges every call
+    of a session to it, and a budget on a kind is made with its key
+    (ADR 1049)."""
+    return SpendBudgetScope(kind=SpendBudgetScopeKind.AGENT_KIND, key=f"{org_id}/{kind}")
 
 
 # Windows.

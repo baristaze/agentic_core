@@ -20,8 +20,9 @@ from acme.om.spend_budgets.types.amount import Amount, Spend
 from acme.om.spend_budgets.types.spend_budget import MAX_KEY, SpendBudgetScope
 
 MAX_SCOPES = 16
-"""The scopes one call is charged to, at most: a session, its tree, the
-person who pays, a project, a team, the tenant, and room beside them."""
+"""The scopes one call is charged to, at most: a session, its tree, its
+agent kind, the person who pays, a project, a team, the tenant, and room
+beside them."""
 
 
 class SpendHoldRequest(OmBase):

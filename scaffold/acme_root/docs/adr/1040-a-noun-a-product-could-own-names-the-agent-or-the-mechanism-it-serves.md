@@ -30,8 +30,8 @@ namespace, the class, the table with its columns and indexes, the wire
 type and the route, the command line's group, the permission, the work,
 outbox, and event kinds, the stored values, the settings and their
 variables, the bucket, the metric label, the model-visible tool, and the
-skill. The scopes a budget caps name an agent session and an agent
-project (`agent_session`, `agent_project`).
+skill. The scopes a budget caps name an agent session, an agent kind,
+and an agent project (`agent_session`, `agent_kind`, `agent_project`).
 
 **The prose keeps the short word.** The spec, the lenses, and the
 READMEs say "a session" and "a step", and the spec names the code where
