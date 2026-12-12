@@ -5,29 +5,28 @@ included, stay on its GitHub release. Releases are tagged
 `vMAJOR.MINOR.PATCH`; see `CONTRIBUTING.md` for what bumps which
 number.
 
-## 0.31.1 (2026-12-12)
+## 0.32.0 (2026-12-12)
 
-The engine's base moves to the guideline's v0.67.1: a copy's own gate
-passes where it used to fail on a valid copy, one that has filled its
-deployment's names and one checked in a tree with no git history.
-Patch: tests only.
+A budget's scope may be one agent kind's sessions in a tenant, and the
+gate charges every call to its session's kind. Minor: the spec's
+Budgets section gains a scope, and lens BND-01 holds that every call
+is charged to it.
 
-To move, a platform takes the scaffold's tests in place of any it
-changed to pass with its own names.
+To move, a platform that edits the gate's `scopes_of` takes its new
+signature: it takes the session, and reads the kind off it.
 
-### Fixed
+### Added
 
-- From the base, a copy that fills its deployment's names keeps its
-  gate green. The site's tests expect the links the copy's own
-  `deployment/cloud/environments.json` names; the create script's
-  placeholder tests run on a tree of their own holding the shipped
-  placeholders, so a real run on placeholders still refuses and names
-  each; the WorkOS desired-state test derives each application's
-  addresses from the hosts `environments.json` names (#157).
-- From the base, the migration-inputs test passes in a tree with no git
-  history: it lists the migration files from git where the tree has
-  history, and from the tree on disk where git cannot answer (#157).
+- A scope kind, `agent_kind`, keyed by the tenant and the kind's name
+  (`spend_budgets.rules.agent_kind_scope`). The gate charges each call
+  of a session, compaction, side roles, and a job that spends included,
+  to its kind's scope beside the ones it charged before. A new version
+  of a kind spends from the same budget. ADR 1049 (#159).
 
 ### Changed
 
-- The spec cites the guideline at v0.67.1 (#157).
+- `scopes_of` takes the session in place of its parts (#159).
+- A scope's key has a bound of its own, `MAX_SCOPE_KEY`, which a
+  kind's key, the tenant's id and the kind's name, fits (#159).
+- Lens BND-01 asks that every call is charged to its kind's scope, and
+  that the key names the tenant; ADR 1040 names the scope (#159).
