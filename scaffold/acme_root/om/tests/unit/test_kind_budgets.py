@@ -19,6 +19,7 @@ from acme.om.spend_budgets.rules import agent_kind_scope
 from acme.om.spend_budgets.types.spend_budget import SpendBudget, WindowKind
 from acme.om.spend_budgets.types.spend_hold import SpendTally
 from acme.om.windows.impl.gate import CallGateSpendBudgetImpl
+
 from contracts.loops import ASSISTANT, BUILDER, Loop, loop_over, person, reply, said
 from contracts.spend_budget_storage import make_spend_budget
 
