@@ -1581,8 +1581,12 @@ guideline's sense ([Resilience by Design][g-resilience]).
 
 A **budget** has a scope, a window, and an amount:
 
-- **Scope:** a session, a tree, a person, a project, a team, or a tenant.
-  The engine treats scopes as keys; the platform defines them.
+- **Scope:** a session, a tree, a person, a project, a team, a tenant, or
+  one agent kind's sessions in a tenant. The engine treats scopes as keys;
+  the platform defines them. Every call is charged to its session, its
+  tree, its session's kind in its tenant, the person who pays, and its
+  tenant; a project and a team are the platform's to add. So a budget on
+  a kind binds that kind's calls in its tenant, and no other kind's.
 - **Window:** the scope's whole life, an hour, a day, a week, a month, or
   a custom span down to the second. A single request may carry its own.
 - **Amount:** in reference cost, in native tokens, or both. A token
@@ -1590,8 +1594,9 @@ A **budget** has a scope, a window, and an amount:
 
 In code it is `SpendBudget`, in `spend_budgets`, with its `SpendHold`,
 `SpendSettlement`, `SpendBreach`, and `SpendTally`, and its scope kinds
-are `agent_session`, `tree`, `person`, `agent_project`, `team`, and
-`tenant`.
+are `agent_session`, `tree`, `agent_kind`, `person`, `agent_project`,
+`team`, and `tenant`. An `agent_kind` key names the tenant and the kind
+(`agent_kind_scope`).
 
 A budget can be **closed**, once. From then on it binds no call, and
 what it counted stays. A run's budget is one: made on a session's scope

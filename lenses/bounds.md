@@ -13,24 +13,28 @@ gate a root refuses to `privacy`, and the outcome a bound writes to
 ## BND-01 A budget has a scope, a window, and an amount
 
 **Principle.** A budget has a scope, a window, and an amount. The scope
-is a session, a tree, a person, a project, a team, or a tenant, and the
-engine treats scopes as keys the platform defines. The window is the
-scope's whole life, an hour, a day, a week, a month, or a custom span
-down to the second, and a single request may carry its own. The amount
-is in reference cost, in native tokens, or both. A token budget still
-binds when a price is unknown or a model is free. A budget closes once:
-from then on it binds no call, and what it counted stays.
+is a session, a tree, a person, a project, a team, a tenant, or one
+agent kind's sessions in a tenant, and the engine treats scopes as keys
+the platform defines. Every call is charged to its session, its tree,
+its session's kind in its tenant, the person who pays, and its tenant.
+The window is the scope's whole life, an hour, a day, a week, a month,
+or a custom span down to the second, and a single request may carry its
+own. The amount is in reference cost, in native tokens, or both. A token
+budget still binds when a price is unknown or a model is free. A budget
+closes once: from then on it binds no call, and what it counted stays.
 
 **Source.** Bounds and Budgets, Budgets.
 
-**Look for.** The budget type; how scopes are keyed; the window
-arithmetic; how a token amount binds; how a closed budget leaves the
-gate's read.
+**Look for.** The budget type; how scopes are keyed; the scopes the gate
+charges a call to; the window arithmetic; how a token amount binds; how
+a closed budget leaves the gate's read.
 
-**Violation.** A scope the engine interprets beyond a key; a window that
-cannot express a custom span; a token budget skipped when a price is
-missing; a closed budget the gate still reads, or counts toward the
-budgets one call may read; a close that reopens.
+**Violation.** A scope the engine interprets beyond a key; a call of a
+session not charged to its kind's scope, or a kind's key that does not
+name its tenant; a window that cannot express a custom span; a token
+budget skipped when a price is missing; a closed budget the gate still
+reads, or counts toward the budgets one call may read; a close that
+reopens.
 
 **Severity.** medium
 
