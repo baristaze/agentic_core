@@ -1,8 +1,8 @@
 """A budget: a scope, a window, and an amount.
 
 The scope is a key the platform defines (a session, a tree, a person, a
-project, a team, a tenant); the engine compares keys and reads nothing into
-them. The window is the scope's whole life, an hour, a day, a week, a month,
+project, a team, a tenant, or one agent kind's sessions in a tenant); the
+engine compares keys and reads nothing into them. The window is the scope's whole life, an hour, a day, a week, a month,
 or a span of whole seconds, each counted in UTC. The amount is reference
 cost, native tokens, or both. Each part is a column of its own, so the gate
 finds a scope's budgets by its key in the statement.
@@ -22,11 +22,16 @@ from acme.om.base import Identifiable, OmBase, Trackable
 from acme.om.spend_budgets.types.amount import Amount
 
 MAX_KEY = 200
+MAX_SCOPE_KEY = 37 + MAX_KEY
+"""A scope's key, at most: room for an agent kind's, which puts its tenant's
+id and a slash, 37 characters, before a kind's name of up to 200
+(`rules.agent_kind_scope`)."""
 
 
 class SpendBudgetScopeKind(StrEnum):
     AGENT_SESSION = "agent_session"
     TREE = "tree"
+    AGENT_KIND = "agent_kind"  # one agent kind's sessions in one tenant
     PERSON = "person"
     AGENT_PROJECT = "agent_project"
     TEAM = "team"
@@ -38,7 +43,7 @@ class SpendBudgetScope(OmBase):
     gives it, such as a session's id or a project's name."""
 
     kind: SpendBudgetScopeKind
-    key: Stored = Field(min_length=1, max_length=MAX_KEY)
+    key: Stored = Field(min_length=1, max_length=MAX_SCOPE_KEY)
 
 
 class WindowKind(StrEnum):
@@ -67,7 +72,7 @@ class SpendBudget(Identifiable, Trackable):
     version. Only `close_spend_budget` sets `closed_at`."""
 
     scope_kind: SpendBudgetScopeKind
-    scope_key: Stored = Field(min_length=1, max_length=MAX_KEY)
+    scope_key: Stored = Field(min_length=1, max_length=MAX_SCOPE_KEY)
     window_kind: WindowKind
     window_seconds: int | None = Field(default=None, ge=1)
     cost_micros: int | None = Field(default=None, ge=0)

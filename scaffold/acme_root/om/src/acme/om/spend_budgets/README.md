@@ -8,7 +8,8 @@ thing [Acme is made of](../../../../README.md).
 
 - **Budget**: a scope, a window, and an amount. The scope is a key the
   platform gives: a session, a tree of sessions, a person, a project, a
-  team, or the whole org. The window is the scope's whole life, an hour,
+  team, the whole org, or one agent kind's sessions in the org, whose key
+  names the org and the kind (`rules.agent_kind_scope`). The window is the scope's whole life, an hour,
   a day, a week, a month, or a span of seconds, counted in UTC. The
   amount is reference cost, native tokens, or both.
 - **Reference cost**: what a call costs at list price, whoever pays, in
