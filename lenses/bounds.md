@@ -15,13 +15,12 @@ gate a root refuses to `privacy`, and the outcome a bound writes to
 **Principle.** A budget has a scope, a window, and an amount. The scope
 is a session, a tree, a person, a project, a team, a tenant, or one
 agent kind's sessions in a tenant, and the engine treats scopes as keys
-the platform defines. Every call is charged to its session, its tree,
-its session's kind in its tenant, the person who pays, and its tenant.
-The window is the scope's whole life, an hour, a day, a week, a month,
-or a custom span down to the second, and a single request may carry its
-own. The amount is in reference cost, in native tokens, or both. A token
-budget still binds when a price is unknown or a model is free. A budget
-closes once: from then on it binds no call, and what it counted stays.
+the platform defines. The window is the scope's whole life, an hour, a
+day, a week, a month, or a custom span down to the second, and a single
+request may carry its own. The amount is in reference cost, in native
+tokens, or both. A token budget still binds when a price is unknown or a
+model is free. A budget closes once: from then on it binds no call, and
+what it counted stays.
 
 **Source.** Bounds and Budgets, Budgets.
 
