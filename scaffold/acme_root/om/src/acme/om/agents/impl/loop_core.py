@@ -55,7 +55,6 @@ from acme.om.leases import LeasesManagerInterface
 from acme.om.leases.types.request import Standing
 from acme.om.tools import ToolsManagerInterface
 from acme.om.tools.attachments import AttachmentStoreInterface
-from acme.om.tools.impl.attachments import AttachmentStoreNullImpl
 from acme.om.tools.native.load_toolset import callable_tools, loads
 from acme.om.tools.registry import ToolRegistry
 from acme.om.tools.rules import (
@@ -216,7 +215,7 @@ class LoopCore(ABC):
         domain_classes: Sequence[str] = (),
         hooks: LoopHooksInterface,
         jitter: Callable[[], float] = random.random,
-        attachments: AttachmentStoreInterface | None = None,
+        attachments: AttachmentStoreInterface,
     ) -> None:
         """`credentials` answers the client each call runs on and the
         credential it carries: the platform's key, or a tenant's. `leases`
@@ -224,9 +223,9 @@ class LoopCore(ABC):
         where a layer above extends each run: a session's attached toolsets,
         and the steps it appends before the run's first call. `attachments`
         answers the bytes of the files a call carries, from the tenant's own
-        store under the session's key: None the null, which reads none, so
-        each file is shown as the reason."""
-        self._attachments = attachments or AttachmentStoreNullImpl()
+        store under the session's key; the null reads none, so each file is
+        shown as the reason."""
+        self._attachments = attachments
         self._hooks = hooks
         self._jitter = jitter
         self._leases = leases

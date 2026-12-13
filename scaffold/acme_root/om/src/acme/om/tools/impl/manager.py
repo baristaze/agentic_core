@@ -65,7 +65,6 @@ from acme.om.outbox import OutboxRelayInterface
 from acme.om.outbox.types.row import OutboxRow, versioned_row
 from acme.om.tenancy import TenancyManagerInterface
 from acme.om.tools.attachments import AttachmentStoreInterface
-from acme.om.tools.impl.attachments import AttachmentStoreNullImpl
 from acme.om.tools.impl.bases import AgentWorkspaceBases
 from acme.om.tools.impl.snapshots import SnapshotStore
 from acme.om.tools.manager import KeyedHash, ToolsManagerInterface
@@ -167,12 +166,12 @@ class ToolsManagerImpl(ToolsManagerInterface):
         snapshots: SnapshotStore,
         bases: AgentWorkspaceBases,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-        attachments: AttachmentStoreInterface | None = None,
+        attachments: AttachmentStoreInterface,
     ) -> None:
         """`attachments` keeps the files a tool answers with, in the tenant's
-        own store, under the call's session: None the null, which refuses
-        each, so the model reads the cause beside the output's text."""
-        self._attachments = attachments or AttachmentStoreNullImpl()
+        own store, under the call's session; the null refuses each, so the
+        model reads the cause beside the output's text."""
+        self._attachments = attachments
         self._broker = broker
         self._snapshots = snapshots
         self._bases = bases
