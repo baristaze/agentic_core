@@ -3,7 +3,7 @@ import errno
 import os
 import re
 import stat
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Collection, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from uuid import UUID
@@ -293,7 +293,7 @@ def _written(fd: int, data: bytes) -> None:
 
 
 @contextmanager
-def _beneath(path: str, noun: str) -> Iterator[None]:
+def _beneath(path: str, noun: str) -> Generator[None]:
     """What a walk that follows no link answers, as the transport says it."""
     try:
         yield

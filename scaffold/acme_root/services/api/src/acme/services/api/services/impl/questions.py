@@ -18,7 +18,7 @@ session's next question takes the open loop up."""
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Generator
 from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
@@ -71,7 +71,7 @@ class QuestionStreamsImpl(QuestionStreamsInterface):
         return None
 
     @contextmanager
-    def subscribed(self, agent_session_id: UUID) -> Iterator[asyncio.Queue[StreamPart | None]]:
+    def subscribed(self, agent_session_id: UUID) -> Generator[asyncio.Queue[StreamPart | None]]:
         """A queue of every part the session's loop emits from now until the
         block ends."""
         queue: asyncio.Queue[StreamPart | None] = asyncio.Queue()

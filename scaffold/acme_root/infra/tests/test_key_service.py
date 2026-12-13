@@ -8,7 +8,7 @@ bound to the encryption context, refusing a blob presented under any other
 context or key, or altered. Then what each impl holds beyond it."""
 
 import os
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
@@ -191,7 +191,7 @@ class FakeSession:
 
     def client(self, *args: Any, **kwargs: Any) -> Any:
         @asynccontextmanager
-        async def open_client() -> AsyncIterator[Any]:
+        async def open_client() -> AsyncGenerator[Any]:
             yield self.stub
 
         return open_client()

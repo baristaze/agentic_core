@@ -4,7 +4,7 @@ the rollup of each loop and of the whole session; a tenant's own token is
 no operator's; and another tenant's session, named under this tenant,
 reads as one that never called (ADR 1014)."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -46,7 +46,7 @@ def settings_over_postgres(tmp_path: Path) -> ApiSettings:
 @asynccontextmanager
 async def over_postgres(
     tmp_path: Path,
-) -> AsyncIterator[tuple[AppContainer, httpx.AsyncClient, dict[str, str], UUID]]:
+) -> AsyncGenerator[tuple[AppContainer, httpx.AsyncClient, dict[str, str], UUID]]:
     """The API over Postgres, the headers of a fresh owner's session, and its
     org."""
     container = AppContainer.build(settings_over_postgres(tmp_path))
