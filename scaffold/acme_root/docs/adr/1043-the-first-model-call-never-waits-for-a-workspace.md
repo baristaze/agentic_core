@@ -42,7 +42,12 @@ the session's egress, whatever workspace a call was given.
 
 **A workspace that must wait parks the loop with its call open.** A
 prepare that refuses with `clears` parks the loop on the resource, and a
-lost workspace parks it for a person, at that call. The park is settled
+lost workspace parks it for a person, at that call. Such a workspace is
+often seconds away, a base built on first use or a host still starting,
+so the loop asks again soon after the first refusal and less often after
+each in a row, up to a cap that bounds how often a provider that stays
+full is asked. A refusal may say how long the provider expects, and the
+loop asks again then, within the same bounds. The park is settled
 when its own run wrote the call, so the run that takes the loop up runs
 it once, under its idempotency key. One written while a lost run's calls
 are settled is unsettled, and those calls are settled by their effect. A
