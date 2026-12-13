@@ -57,7 +57,8 @@ class RunnerContainer:
         name. `agent_kinds`, `tool_catalog`, `attachment_reader`,
         `attachment_store`, and `domain_classes` are the product's, as every
         process that builds the managers passes them; None for the reader
-        refuses every read, and None for the store reads and keeps no file."""
+        refuses every read, and None for the store wires the engine's, which
+        keeps each file sealed in the tenant's bucket."""
         storage = StoragePostgresImpl(
             settings.role_urls(),
             settings.role_pools(),

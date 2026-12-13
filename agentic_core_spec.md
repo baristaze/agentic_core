@@ -333,16 +333,17 @@ loose dictionaries.
 **Children** belong to a step without being its main content: the
 model's thinking, attachments, and the usage of a model call. An
 attachment sits in the step as a placeholder (id, name, media type,
-size, keyed hash), never as bytes. The bytes live in blob storage, sealed
-like the step, and are read for each call under the session's key. They
-are rendered into a request deterministically, within the model's
-limits: the media types its provider takes, the bytes of one file and of
-one request, the files one request carries, and the pages of one
-document. A file past them renders as its label and the reason, judged
-where the request first names it, so the call goes on, the prompt stays
-stable, and its cache stays warm. So does a file whose bytes are not of
-the type it names, and one its provider refused a request over
-([Provider Errors](#provider-errors)).
+size, keyed hash), never as bytes. The engine keeps the bytes, a tool's
+file and a person's alike, in the tenant's blob storage, sealed like the
+step and bound to its session, and reads them for each call under that
+session alone. They are rendered into a request deterministically,
+within the model's limits: the media types its provider takes, the
+bytes of one file and of one request, the files one request carries,
+and the pages of one document. A file past them renders as its label
+and the reason, judged where the request first names it, so the call
+goes on, the prompt stays stable, and its cache stays warm. So does a
+file whose bytes are not of the type it names, and one its provider
+refused a request over ([Provider Errors](#provider-errors)).
 
 ### Written Once, Referenced Everywhere
 
@@ -1975,11 +1976,12 @@ audit, and tracing keep working on a session whose content is gone.
   content becomes noise and the shape stays: every step keeps its place,
   its type, and its cost. A record with holes in known places is still a
   record. This is the erasure of a session's content, in place of the
-  guideline's redaction of named fields. The session's snapshots are
-  sealed under it, a VM's part by part, and are noise with it; a fork's
-  copy is its child's content, and stays.
-- **Purge:** after the shape's own retention, its rows are removed. It is
-  the guideline's one hard delete, never an on-demand one.
+  guideline's redaction of named fields. The session's files and its
+  snapshots, a VM's part by part, are sealed under it, and are noise
+  with it; a fork's copy is its child's content, and stays.
+- **Purge:** after the shape's own retention, its rows are removed, and
+  what the session keeps in blob storage with them. It is the
+  guideline's one hard delete, never an on-demand one.
 
 Revoking a key destroys what the platform holds under it. Copies that
 left it, a pushed branch, a mirror, a provider's retention, follow their

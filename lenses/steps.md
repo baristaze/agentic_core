@@ -146,27 +146,33 @@ and `scaffold/acme_root/om/src/acme/om/base.py`
 
 ## STP-06 A step holds placeholders; the bytes live in blob storage
 
-**Principle.** Children belong to a step without being its main
-content: the model's thinking, attachments, and the usage of a model
-call. An attachment sits in the step as a placeholder (id, name, media
-type, size, keyed hash), never as bytes. The bytes live in blob storage,
-sealed like the step, and are read for each call under the session's
-key. They render into a request deterministically, within the model's
-limits: its provider's media types, sizes, pages, and count of files. A
-file past them, one whose bytes are not of its type, or one its provider
-refused a request over renders as its label and the reason, so the call
-goes on and its cache stays warm.
+**Principle.** Children belong to a step outside its main content: the
+model's thinking, attachments, and a model call's usage. An attachment
+sits in the step as a placeholder (id, name, media type, size, keyed
+hash), never as bytes. The engine keeps the bytes in the tenant's blob
+storage, sealed like the step and bound to its session, and reads them
+for each call under that session alone. They render into a request
+deterministically, within the model's limits: its provider's media
+types, sizes, pages, and count of files. A file past them, one whose
+bytes are not of its type, or one its provider refused a request over
+renders as its label and the reason: the call goes on, its cache warm.
 
 **Source.** Steps, What a Step Carries.
 
-**Look for.** How an attachment is stored on a step; where its bytes go
-and how they are sealed; under which session a call reads them; how a
+**Look for.** How an attachment is stored on a step; where its bytes go,
+how they are sealed, and what they are bound to; the store a root wires
+when it is given none; under which session a call reads them; how a
 request renders it, one past the model's limits, and one its provider
 refused.
 
 **Violation.** Attachment bytes inline in a step's content; a blob
-stored unsealed beside a sealed step; a render that fetches or resizes
-an attachment differently on each call, so the same steps render
+stored unsealed beside a sealed step, or bound to no session, so a copy
+under another session opens; a root given no store that keeps no file,
+so a tool's file never reaches its model; a process that builds a root
+and cannot take the product's store, so a file one process keeps is not
+the one another reads, or the session's purge never reaches it; a
+render that fetches or resizes an attachment differently on each call,
+so the same steps render
 different bytes; a file past the model's limits, or whose bytes are not
 of its type, sent anyway, so the provider refuses the whole call; a file
 the provider refused a request over sent again, so it ends every run of
@@ -176,6 +182,7 @@ own.
 **Severity.** medium
 
 **Shape.** `scaffold/acme_root/om/src/acme/om/agent_steps/types/content.py`
+and `scaffold/acme_root/om/src/acme/om/tools/impl/attachments.py`
 
 **Check.** review
 

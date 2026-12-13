@@ -2,9 +2,10 @@
 page, which the engine's read tool reads, and their bytes, which a model's
 call carries and a tool's file is kept as. An attachment's bytes live in
 the tenant's own blob storage, sealed under its session's key like the step
-that names it, and turning a file into text (a document's pages, a sheet's
-rows) is the adopter's. A root wires its reader and its store here; the
-nulls refuse."""
+that names it. The engine keeps them (`impl.attachments`), and a root wires
+that store unless it is given one of its own. Turning a file into text (a
+document's pages, a sheet's rows) is the adopter's: a root wires its reader
+here, and the null refuses."""
 
 from abc import ABC, abstractmethod
 from uuid import UUID
@@ -57,4 +58,12 @@ class AttachmentStoreInterface(ABC):
         content at rest holds them in memory alone. Keeping the same
         attachment again keeps the same bytes once. `KeyRevoked` when the
         session's key is revoked."""
+        ...
+
+    @abstractmethod
+    async def purge(self, org_id: UUID, agent_session_id: UUID) -> int:
+        """Every file the session keeps, gone from the store and from memory,
+        and how many went from the store: the session's purge, its tenant's
+        included, takes them with its history. A file another session keeps
+        stays."""
         ...

@@ -99,11 +99,19 @@ thing [Acme is made of](../../../../README.md).
   outside the protocol, is refused within the tool's own time
   (ADR 1034).
 - **Answer with a file.** A tool's output may carry files, such as an
-  image it read. Each is kept in the product's store as an attachment of
-  the response, and the model reads it beside the output's text. A file
-  no model could read, by its type, its size, its pages, or bytes that
-  are not of its type, or one past the output's count, is refused, and
-  the model reads why (ADR 1050).
+  image it read. Each is kept as an attachment of the response, and the
+  model reads it beside the output's text. A file no model could read,
+  by its type, its size, its pages, or bytes that are not of its type,
+  or one past the output's count, is refused, and the model reads why
+  (ADR 1050).
+- **Keep a file.** A session's files, a tool's and a person's alike, are
+  kept in the engine's store: sealed under the session's key in the
+  tenant's bucket, or held sealed in the runtime's memory for a session
+  that keeps no content at rest. A product keeps a person's file through
+  the same store, then makes the step that names it. A root given a store
+  of its own wires that one instead, and the product gives the same one
+  to every process: the session runner, the API, and the maintenance
+  worker, whose purge of a session takes its files (ADR 1051).
 - **Read an attachment** a range of lines or pages at a time, at most a
   bounded amount a call. A line or page longer than one read is read on
   from the offset the read before stopped at. How a file turns into text
@@ -141,9 +149,9 @@ thing [Acme is made of](../../../../README.md).
 - **Wait on sub-agents.** The call answers the children still running,
   and the agent's loop waits, holding nothing, until one reports. With
   none running, it is refused.
-- **Purge.** When a deleted session is purged, its workspace, the
-  records of its commands, and its snapshots go with its history. A
-  tenant's bases go with the tenant.
+- **Purge.** When a deleted session is purged, its files, its
+  workspace, the records of its commands, and its snapshots go with its
+  history. A tenant's bases go with the tenant.
 
 ## The rules
 
@@ -167,6 +175,9 @@ thing [Acme is made of](../../../../README.md).
 - **A call reads its own session.** A tool that reads the session's
   records reads the one the call was made in, never one its input names:
   a file another session holds answers as one that does not exist.
+- **A file opens only for its session.** It is bound to its session and
+  its attachment, so a read under another session finds nothing, and
+  once the session's key is revoked it is noise.
 - **Every policy belongs to one org.**
 
 ## How another namespace composes it

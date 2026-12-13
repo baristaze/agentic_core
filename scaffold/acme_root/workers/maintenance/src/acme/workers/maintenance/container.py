@@ -31,6 +31,7 @@ from acme.om.spend_budgets.impl.manager import SpendBudgetsOptions
 from acme.om.storage.impl.postgres import StoragePostgresImpl
 from acme.om.storage.root import StorageInterface
 from acme.om.tenancy.impl.manager import TenancyOptions
+from acme.om.tools.attachments import AttachmentStoreInterface
 from acme.om.tools.impl.manager import ToolsOptions
 from acme.om.work.impl.manager import WorkOptions
 from acme.workers.maintenance.settings import MaintenanceSettings
@@ -69,10 +70,13 @@ def worker_managers(
     infra: InfraInterface,
     integrations: IntegrationsInterface,
     settings: MaintenanceSettings,
+    attachment_store: AttachmentStoreInterface | None = None,
 ) -> Managers:
     """The managers, each one the sweep purges through with its retention and
     its batch from the settings. The worker is the one process that purges,
-    so it is the one that sets them."""
+    so it is the one that sets them. `attachment_store` is the product's, the
+    one the session runner and the API are given: a session's purge takes
+    its files through it. None wires the engine's."""
     batch = settings.worker_purge_batch
     return build_managers(
         storage,
@@ -111,6 +115,7 @@ def worker_managers(
             budgets_options=SpendBudgetsOptions(purge_batch=batch),
             language_models_options=LanguageModelsOptions(purge_batch=batch),
             tools_options=ToolsOptions(purge_batch=batch),
+            attachment_store=attachment_store,
         ),
     )
 
@@ -139,7 +144,12 @@ class WorkerContainer:
         return self.integrations.get_operator_identity_provider()
 
     @classmethod
-    def build(cls, settings: MaintenanceSettings) -> WorkerContainer:
+    def build(
+        cls,
+        settings: MaintenanceSettings,
+        *,
+        attachment_store: AttachmentStoreInterface | None = None,
+    ) -> WorkerContainer:
         # The worker is the one process that purges a history, so the one
         # that holds the purge login; it refuses to start without its URL.
         storage = StoragePostgresImpl(
@@ -161,7 +171,7 @@ class WorkerContainer:
             settings,
             storage,
             infra,
-            worker_managers(storage, infra, integrations, settings),
+            worker_managers(storage, infra, integrations, settings, attachment_store),
             integrations,
         )
 
@@ -172,6 +182,8 @@ class WorkerContainer:
         infra: InfraInterface,
         settings: MaintenanceSettings | None = None,
         integrations: IntegrationsInterface | None = None,
+        *,
+        attachment_store: AttachmentStoreInterface | None = None,
     ) -> WorkerContainer:
         settings = settings or MaintenanceSettings.model_validate(
             {"_env_file": None, "environment": "test", "worker_id": "maintenance-test"}
@@ -185,7 +197,7 @@ class WorkerContainer:
             settings,
             storage,
             infra,
-            worker_managers(storage, infra, integrations, settings),
+            worker_managers(storage, infra, integrations, settings, attachment_store),
             integrations,
         )
 

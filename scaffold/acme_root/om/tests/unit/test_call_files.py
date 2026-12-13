@@ -3,10 +3,12 @@ each call of a run as their bytes, read once a run, and both adapters send
 them as their provider's image and document; the next run's call keeps the
 last one's turns and files as its prefix. A tool's image is kept as an
 attachment of its response, and the next call carries it in the tool's
-result, beside the text. A tool's file no model could read is refused with
-its cause, and its text still reaches the model; with no store wired, a
-file is shown as the reason and the call goes on. A call reads only the
-files its own session's steps hold, each under that session."""
+result, beside the text. A root given no store keeps a tool's file and a
+person's in the engine's own, sealed in the tenant's bucket. A tool's file
+no model could read is refused with its cause, and its text still reaches
+the model; with the null store wired, a file is shown as the reason and the
+call goes on. A call reads only the files its own session's steps hold,
+each under that session."""
 
 import base64
 import json
@@ -16,6 +18,7 @@ from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
+from acme.infra.buckets import Buckets
 from acme.integrations.model_providers.anthropic import request_body as anthropic_body
 from acme.integrations.model_providers.calls import FileData, Message, ModelCall
 from acme.integrations.model_providers.files import FILE_LIMITS, MIB, pdf_pages, taken
@@ -43,6 +46,7 @@ from acme.om.exceptions import NotFound
 from acme.om.language_models.types.fill import Fill
 from acme.om.spend_budgets.types.spend_budget import SpendBudgetScopeKind
 from acme.om.tools.attachments import AttachmentStoreInterface
+from acme.om.tools.impl.attachments import AttachmentStoreNullImpl
 from acme.om.tools.tool import ToolInterface, ToolRuntime
 from acme.om.tools.types.policy import Target
 from acme.om.tools.types.tool import Effect, ToolClass, ToolFile, ToolInput, ToolSpec, WithFiles
@@ -80,6 +84,12 @@ class Store(AttachmentStoreInterface):
     ) -> None:
         self.kept.append((agent_session_id, attachment.id))
         self.held[(ctx.org_id, agent_session_id, attachment.id)] = data
+
+    async def purge(self, org_id: UUID, agent_session_id: UUID) -> int:
+        gone = [k for k in self.held if k[:2] == (org_id, agent_session_id)]
+        for key in gone:
+            del self.held[key]
+        return len(gone)
 
 
 class Look(ToolInput):
@@ -321,11 +331,55 @@ async def test_a_tools_file_no_model_reads_is_refused_with_its_cause_and_its_tex
     assert files_of(after) == {kept.id: PNG}
 
 
-async def test_with_no_store_a_file_is_shown_as_the_reason_and_the_call_goes_on(
+async def test_a_root_given_no_store_keeps_a_tools_image_sealed_and_the_next_call_carries_it(
     tmp_path: Path,
 ) -> None:
     tool = Screenshot((ToolFile(name="screen.png", media_type="image/png", data=PNG),))
     loop = loop_over(tmp_path, kinds=(VIEWER,), extra=(tool,))
+    agent_session_id = await loop.start("viewer")
+    await loop.say(agent_session_id, "What is on the screen?")
+    loop.anthropic.add(reply(call("screenshot")), reply(said("A login form.")))
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED
+    (answer,) = [
+        s for s in await loop.history(agent_session_id) if s.type is AgentStepType.TOOL_RESPONSE
+    ]
+    (image,) = answer.children.attachments
+    buckets = loop.infra.get_buckets()
+    (key,) = await buckets.list(loop.owner.org_id, Buckets.ATTACHMENTS, "", 10)
+    assert str(agent_session_id) in key and str(image.id) in key
+    blob = await buckets.get(loop.owner.org_id, Buckets.ATTACHMENTS, key)
+    assert PNG not in blob, "kept sealed, never in the clear"
+    _, after = loop.anthropic.calls
+    assert files_of(after) == {image.id: PNG}
+
+
+async def test_a_persons_file_kept_through_the_roots_store_reaches_the_next_call(
+    tmp_path: Path,
+) -> None:
+    loop = loop_over(tmp_path)
+    agent_session_id = await loop.start()
+    plot = placeholder("latency.png", "image/png", PNG)
+    # The adopter keeps the file through the root's store, then makes the
+    # step that names it.
+    await loop.managers.attachment_store.keep(loop.owner, agent_session_id, plot, PNG)
+    await attach(loop, agent_session_id, plot)
+    loop.anthropic.add(reply(said("The drop is at 4.2 s.")))
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED
+    (first,) = loop.anthropic.calls
+    assert files_of(first) == {plot.id: PNG} and shown(first) == []
+
+
+async def test_with_the_null_store_a_file_is_shown_as_the_reason_and_the_call_goes_on(
+    tmp_path: Path,
+) -> None:
+    tool = Screenshot((ToolFile(name="screen.png", media_type="image/png", data=PNG),))
+    loop = loop_over(tmp_path, kinds=(VIEWER,), extra=(tool,), store=AttachmentStoreNullImpl())
     agent_session_id = await loop.start("viewer")
     plot = placeholder("latency.png", "image/png", PNG)
     await attach(loop, agent_session_id, plot)

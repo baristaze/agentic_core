@@ -24,6 +24,7 @@ from acme.om.root import Managers, TenancyOperatorOptions, TenancyOptions, build
 from acme.om.storage.impl.memory import StorageMemoryImpl
 from acme.om.storage.impl.postgres import StoragePostgresImpl
 from acme.om.storage.root import StorageInterface
+from acme.om.tools.attachments import AttachmentStoreInterface
 from acme.om.tools.tool import ToolInterface
 from acme.services.api.assistant import offered
 from acme.services.api.gateway.ratelimit import RateLimit, RateLimitOptions, RefusedAddresses
@@ -175,7 +176,15 @@ class AppContainer:
         self.refused_addresses = RefusedAddresses()
 
     @classmethod
-    def build(cls, settings: ApiSettings) -> AppContainer:
+    def build(
+        cls,
+        settings: ApiSettings,
+        *,
+        attachment_store: AttachmentStoreInterface | None = None,
+    ) -> AppContainer:
+        """Over the database, the infra, and the providers the settings
+        name. A product's own app factory passes its `attachment_store`
+        here and hands the container to `create_app`."""
         return cls.over(
             settings,
             postgres_storage(settings),
@@ -183,6 +192,7 @@ class AppContainer:
             IntegrationsConfiguredImpl(
                 settings, settings.environment, settings.is_cloud_environment
             ),
+            attachment_store=attachment_store,
         )
 
     @classmethod
@@ -195,6 +205,7 @@ class AppContainer:
         *,
         agent_kinds: tuple[AgentKind, ...] = (),
         tool_catalog: tuple[ToolInterface, ...] = (),
+        attachment_store: AttachmentStoreInterface | None = None,
         domain_classes: tuple[str, ...] = (),
     ) -> AppContainer:
         settings = settings or ApiSettings.model_validate(
@@ -212,6 +223,7 @@ class AppContainer:
             integrations,
             agent_kinds=agent_kinds,
             tool_catalog=tool_catalog,
+            attachment_store=attachment_store,
             domain_classes=domain_classes,
         )
 
@@ -225,14 +237,18 @@ class AppContainer:
         *,
         agent_kinds: tuple[AgentKind, ...] = (),
         tool_catalog: tuple[ToolInterface, ...] = (),
+        attachment_store: AttachmentStoreInterface | None = None,
         domain_classes: tuple[str, ...] = (),
     ) -> AppContainer:
         """Managers, then services, over whichever roots the caller chose.
-        `agent_kinds`, `tool_catalog`, and `domain_classes` are the
-        product's, the same the session runner runs its loop with: a session
-        starts on one of the kinds, and a start or a message is checked
-        against the class of every tool its registry offers, the product's
-        included. A registry name the catalog cannot class is refused."""
+        `agent_kinds`, `tool_catalog`, `attachment_store`, and
+        `domain_classes` are the product's, the same the session runner runs
+        its loop with: a session starts on one of the kinds, and a start or a
+        message is checked against the class of every tool its registry
+        offers, the product's included. A registry name the catalog cannot
+        class is refused. A person's file kept here through the managers'
+        `attachment_store` is the one the runner reads; None wires the
+        engine's."""
         streams = QuestionStreamsImpl()
         # The example assistant, where the environment offers it; its tool
         # reads the media manager the root below builds.
@@ -249,6 +265,7 @@ class AppContainer:
                 environment=settings.environment,
                 agent_kinds=(*agent_kinds, *example_kinds),
                 tool_catalog=(*tool_catalog, *example_tools),
+                attachment_store=attachment_store,
                 domain_classes=domain_classes,
                 # A kind whose loop runs in the request that asks it runs
                 # here, and streams to that request.

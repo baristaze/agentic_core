@@ -167,6 +167,7 @@ BUCKETS += exports
 # A copy adds its entries below this line.
 BUCKETS += tool-outputs
 BUCKETS += snapshots
+BUCKETS += attachments
 
 .PHONY: buckets
 buckets: ## Create the object store's buckets in MinIO, if they are missing
