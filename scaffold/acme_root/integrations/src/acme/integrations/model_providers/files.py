@@ -7,10 +7,11 @@ and the call goes on. Each bound sits under what its provider documents,
 which leaves room for the call's text; the count bounds what a window
 spends on files.
 
-Each row also names the most a provider bills for a file, in input
-tokens, which the gate holds: one image at its provider's ceiling for an
-image, whatever its size, and a PDF at its pages, each at the ceiling for
-a page (`FileLimits.tokens`).
+Each row also names the most a provider bills for an image, in input
+tokens, which the gate holds: its provider's ceiling for one image,
+whatever its size (`FileLimits.tokens`). A PDF has no such ceiling, since
+no provider names one for a page's text, so a call that carries one is
+held at its model's window: a call past it is refused unbilled.
 
 A file is also told by its first bytes (`matches`): a file whose bytes are
 not of the media type it names would be refused by its provider on every
@@ -34,12 +35,6 @@ IMAGES = ("image/gif", "image/jpeg", "image/png", "image/webp")
 PDF = "application/pdf"
 TEXT = "text/plain"
 
-PAGE_TEXT_TOKENS = 6_000
-"""The most a PDF's page is held at for its text: no provider names a
-ceiling, so it is twice the densest page Anthropic documents (3,000
-tokens). A page past it bills past its hold, which the gate records."""
-
-
 class FileLimits(InfraModel):
     """What one provider's calls carry of files."""
 
@@ -51,7 +46,6 @@ class FileLimits(InfraModel):
     max_call_bytes: int = Field(gt=0)
     max_pages: int = Field(gt=0)
     image_tokens: int = Field(gt=0)  # the most one image bills, whatever its size
-    page_tokens: int = Field(gt=0)  # the most one page of a PDF bills: its image and its text
 
     def refusal(self, kind: FileKind, media_type: str, size: int) -> str | None:
         """Why one file of `kind` cannot ride a call to this provider, alone;
@@ -72,16 +66,17 @@ class FileLimits(InfraModel):
             return None
         return _paged(pdf_pages(data), self.max_pages, "the model")
 
-    def tokens(self, media_type: str, data: bytes) -> int:
+    def tokens(self, media_type: str, data: bytes) -> int | None:
         """The most input tokens this provider bills for one file it takes,
         never its bytes as tokens: an image at the ceiling for one image,
-        whatever its size; a PDF at its pages, each at the ceiling for a
-        page; any other document at its bytes, since a token stands for one
-        byte of its text or more."""
+        whatever its size; any other document but a PDF at its bytes, since
+        a token stands for one byte of its text or more. None for a PDF: no
+        provider names a ceiling for a page's text, and its pages are
+        counted only to refuse a file past them, never to hold one."""
         if kind_of(media_type) == "image":
             return self.image_tokens
         if media_type == PDF:
-            return (pdf_pages(data) or self.max_pages) * self.page_tokens
+            return None
         return len(data)
 
 
@@ -89,8 +84,7 @@ FILE_LIMITS: Mapping[ProviderName, FileLimits] = {
     # One image of 5 MB at most once encoded, and 32 MB a request. A PDF of
     # 100 pages at most under a window of 1M tokens. An image bills
     # ceil(w/28) * ceil(h/28) tokens, downscaled to 4,784 at most on the
-    # high-resolution tier; a PDF's page, its image at 1,568 at most on
-    # every model, and its text.
+    # high-resolution tier.
     ProviderName.ANTHROPIC: FileLimits(
         image_types=IMAGES,
         document_types=(PDF, TEXT),
@@ -100,12 +94,11 @@ FILE_LIMITS: Mapping[ProviderName, FileLimits] = {
         max_call_bytes=16 * MIB,
         max_pages=100,
         image_tokens=4_784,
-        page_tokens=1_568 + PAGE_TEXT_TOKENS,
     ),
     # 50 MB a request, files encoded. It names no page limit, so a PDF is
     # held to Anthropic's. An image sent with no detail keeps its size, up
     # to 30,000 patches of 32 px, past which it is refused, at 1.2 tokens
-    # a patch; a PDF's page, its image within 2,500 patches, and its text.
+    # a patch.
     ProviderName.OPENAI: FileLimits(
         image_types=IMAGES,
         document_types=(PDF,),
@@ -115,7 +108,6 @@ FILE_LIMITS: Mapping[ProviderName, FileLimits] = {
         max_call_bytes=24 * MIB,
         max_pages=100,
         image_tokens=36_000,
-        page_tokens=3_000 + PAGE_TEXT_TOKENS,
     ),
 }
 
@@ -175,14 +167,17 @@ def pdf_pages(data: bytes) -> int | None:
     the file or packed in an object stream. None when they cannot be
     counted: no page is found, or an object stream is not plain Flate, does
     not inflate (an encrypted file's), or inflates past `INFLATED_MOST`. A
-    page object a later revision of the file replaced counts too, so the
-    count is never under the pages a reader finds."""
+    page object a later revision of the file replaced counts too. The count
+    is a refusal's, never a hold's: a page it misses is the provider's to
+    refuse. Each object stream is read from where the one before it ended,
+    so the count reads each byte of the file a bounded number of times."""
     if not data.startswith(b"%PDF-"):
         return None
     pages = len(_PAGE.findall(data))
     left = INFLATED_MOST
-    for packed in _OBJECT_STREAM.finditer(data):
-        opened = data.rfind(b"obj", 0, packed.start())
+    cursor = 0
+    while (packed := _OBJECT_STREAM.search(data, cursor)) is not None:
+        opened = data.rfind(b"obj", cursor, packed.start())
         begins = _STREAM.search(data, packed.end())
         if opened < 0 or begins is None:
             return None
@@ -200,6 +195,7 @@ def pdf_pages(data: bytes) -> int | None:
         if left < 0:
             return None
         pages += len(_PAGE.findall(inflated))
+        cursor = ends + len(b"endstream")
     return pages or None
 
 

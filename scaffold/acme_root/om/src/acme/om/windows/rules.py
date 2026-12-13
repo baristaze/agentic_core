@@ -227,14 +227,18 @@ def call_shape(call: ModelCall, fill: Fill) -> CallShape:
     counts of that text, since a token stands for one byte of it or more and
     the JSON's own keys outnumber the few tokens a provider adds to frame a
     turn. Each file adds the most its provider bills for it, never its bytes
-    as tokens: an image its provider's ceiling for one image, a PDF its pages
-    at the ceiling for a page, and a text its bytes. A call with a cache
-    marker writes the provider's short cache. The output bound is the
-    fill's, and thinking is billed inside it."""
+    as tokens: an image its provider's ceiling for one image, and a text its
+    bytes. A call that carries a PDF holds its prompt at the fill's whole
+    window: no provider names a ceiling for a page's text, and a call past
+    the window is refused unbilled. A call with a cache marker writes the
+    provider's short cache. The output bound is the fill's, and thinking is
+    billed inside it."""
     limits = FILE_LIMITS[fill.provider]
-    size = len(prompt_bytes(call, ())) + sum(
-        limits.tokens(file.media_type, file.data) for file in call.files
-    )
+    held = [limits.tokens(file.media_type, file.data) for file in call.files]
+    if None in held:
+        size = fill.context_window
+    else:
+        size = len(prompt_bytes(call, ())) + sum(hold for hold in held if hold is not None)
     marked = (
         call.system_cache
         or call.system_break is not None

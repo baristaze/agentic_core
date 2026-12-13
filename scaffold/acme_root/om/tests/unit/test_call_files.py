@@ -10,6 +10,7 @@ files its own session's steps hold, each under that session."""
 
 import base64
 import json
+import time
 import zlib
 from datetime import timedelta
 from pathlib import Path
@@ -394,12 +395,15 @@ def a_call(*files: tuple[Attachment, bytes]) -> ModelCall:
     )
 
 
+WINDOW = 1_000_000
+
+
 def prompt_held(call: ModelCall, provider: ProviderName) -> int:
     fill = Fill(
         provider=provider,
         model=call.model,
         max_output_tokens=call.max_output_tokens,
-        context_window=1_000_000,
+        context_window=WINDOW,
     )
     return call_shape(call, fill).prompt.tokens
 
@@ -412,28 +416,27 @@ def test_a_call_holds_each_file_at_the_most_its_provider_bills_never_its_bytes()
     notes = b"line\n" * 2_000
     text = placeholder("notes.txt", "text/plain", notes)
     bare = a_call()
-    text_bytes = len(prompt_bytes(a_call((photo, jpeg), (manual, book), (text, notes)), ()))
+    text_bytes = len(prompt_bytes(a_call((photo, jpeg), (text, notes)), ()))
 
     for provider in ProviderName:
         limits = FILE_LIMITS[provider]
         with_photo = a_call((photo, jpeg))
         held = prompt_held(with_photo, provider) - len(prompt_bytes(with_photo, ()))
         assert held == limits.image_tokens, "one image, whatever its size"
-        with_book = a_call((manual, book))
-        held = prompt_held(with_book, provider) - len(prompt_bytes(with_book, ()))
-        assert held == 100 * limits.page_tokens, "every page, at the ceiling for a page"
-        assert held > len(book), "a PDF's pages bill more than its bytes"
         assert limits.tokens("text/plain", notes) == len(notes)
-        everything = a_call((photo, jpeg), (manual, book), (text, notes))
-        assert prompt_held(everything, provider) == (
-            text_bytes + limits.image_tokens + 100 * limits.page_tokens + len(notes)
+        assert prompt_held(a_call((photo, jpeg), (text, notes)), provider) == (
+            text_bytes + limits.image_tokens + len(notes)
         )
+        # No provider names a ceiling for a page's text: a PDF's call is
+        # held at the whole window, whatever its pages or the files beside it.
+        assert limits.tokens("application/pdf", book) is None
+        assert prompt_held(a_call((manual, book)), provider) == WINDOW
+        everything = a_call((photo, jpeg), (manual, book), (text, notes))
+        assert prompt_held(everything, provider) == WINDOW
         assert prompt_held(bare, provider) == len(prompt_bytes(bare, ()))
-    anthropic = FILE_LIMITS[ProviderName.ANTHROPIC]
-    # The high-resolution tier's most, and a page's image and dense text.
-    assert anthropic.image_tokens >= 4_784 and anthropic.page_tokens >= 1_568 + 3_000
-    openai = FILE_LIMITS[ProviderName.OPENAI]
-    assert openai.image_tokens >= 30_000 * 1.2 and openai.page_tokens >= 2_500 * 1.2 + 3_000
+    # The high-resolution tier's most; past 30,000 patches OpenAI refuses.
+    assert FILE_LIMITS[ProviderName.ANTHROPIC].image_tokens >= 4_784
+    assert FILE_LIMITS[ProviderName.OPENAI].image_tokens >= 30_000 * 1.2
 
 
 async def test_a_five_dollar_session_budget_lets_a_call_carrying_a_3_mb_photo_through(
@@ -511,6 +514,57 @@ def test_pages_packed_in_an_object_stream_are_counted() -> None:
     assert pdf_pages(data) == 7
     assert pdf_pages(data.replace(squeezed, b"\x00" * len(squeezed))) is None, "sealed"
     assert pdf_pages(data.replace(b"/FlateDecode", b"/LZWDecode")) is None
+
+
+def test_a_pdf_crafted_with_many_object_stream_markers_is_counted_within_a_second() -> None:
+    largest = max(limits.max_file_bytes for limits in FILE_LIMITS.values())
+    head, tail = b"%PDF-1.7\n<< /Type /Page >>\n", b"stream\n" + zlib.compress(b"") + b"\nendstream\n"
+    each_its_own = b"1 0 obj << /Type /ObjStm /Filter /FlateDecode >> "
+    one_object = b"/Type /ObjStm "
+    crafted = [
+        head + each_its_own * ((largest - len(head) - len(tail)) // len(each_its_own)) + tail,
+        head
+        + b"1 0 obj << /Filter /FlateDecode "
+        + one_object * ((largest - len(head) - len(tail) - 40) // len(one_object))
+        + b">> "
+        + tail,
+    ]
+    for data in crafted:
+        assert len(data) > largest - 100
+        started = time.perf_counter()
+        assert pdf_pages(data) == 1
+        assert time.perf_counter() - started < 1.0, "every marker reads its stream again"
+
+
+async def test_a_pdf_whose_pages_the_count_misses_is_held_at_the_window_and_marked_when_refused(
+    tmp_path: Path,
+) -> None:
+    spelled = make_pdf(150).replace(b"/Type /Page /Parent", b"/Type /P#61ge /Parent", 149)
+    assert pdf_pages(spelled) == 1, "a name spelled in escapes is not counted"
+    book = placeholder("book.pdf", "application/pdf", spelled)
+    for provider in ProviderName:
+        assert prompt_held(a_call((book, spelled)), provider) == WINDOW, "never its pages"
+
+    store = Store()
+    loop = loop_over(tmp_path, store=store)
+    agent_session_id = await loop.start()
+    held(store, loop, agent_session_id, book, spelled)
+    await attach(loop, agent_session_id, book)
+    loop.anthropic.add(
+        ScriptedFailure(
+            kind=ErrorKind.INVALID_REQUEST, status=400, message="A PDF holds 100 pages at most."
+        ),
+        reply(said("The book is too long to read.")),
+    )
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED
+    first, again = loop.anthropic.calls
+    assert files_of(first) == {book.id: spelled}
+    assert again.files == () and shown(again) == [
+        f"[File {book.id} is not shown: the model's provider refused the request that carried it.]"
+    ]
 
 
 async def test_a_persons_file_whose_bytes_are_not_its_named_type_is_shown_as_the_reason(
