@@ -12,7 +12,7 @@ from uuid import UUID
 
 from acme.integrations.model_providers.anthropic import request_body as anthropic_body
 from acme.integrations.model_providers.calls import FileData, Message, ModelCall, ToolSpec
-from acme.integrations.model_providers.files import MIB
+from acme.integrations.model_providers.files import FILE_LIMITS, MIB, PDF
 from acme.integrations.model_providers.openai import request_body as openai_body
 from acme.integrations.model_providers.types import ProviderName, Usage
 from acme.om.agent_steps.types.agent_step import Actor, AgentStep, AgentStepType, Origin
@@ -33,6 +33,7 @@ from acme.om.windows import rules
 from acme.om.windows.types.kind import KindPrompts
 from acme.om.windows.types.policy import CompactionPolicy
 
+from contracts.factories import make_pdf
 from contracts.histories import AT, MAIN_FILL, History
 
 FILL = Fill(
@@ -465,11 +466,11 @@ def read_all(draft: rules.Draft) -> ModelCall:
             attachment_id=file.id,
             name=file.name,
             media_type=file.media_type,
-            data=b"\x00" * file.size,
+            data=make_pdf(1, file.size) if file.media_type == PDF else b"\x00" * file.size,
         )
         for file in draft.attachments
     }
-    return rules.with_files(draft.call, read)
+    return rules.with_files(draft.call, read, FILE_LIMITS[ProviderName.ANTHROPIC])
 
 
 def test_a_file_past_the_models_limits_renders_as_its_label_and_the_reason() -> None:

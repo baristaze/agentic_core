@@ -10,14 +10,17 @@ files its own session's steps hold, each under that session."""
 
 import base64
 import json
+import zlib
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
 from acme.integrations.model_providers.anthropic import request_body as anthropic_body
-from acme.integrations.model_providers.calls import ModelCall
-from acme.integrations.model_providers.files import MIB
+from acme.integrations.model_providers.calls import FileData, Message, ModelCall
+from acme.integrations.model_providers.files import FILE_LIMITS, MIB, pdf_pages, taken
 from acme.integrations.model_providers.openai import request_body as openai_body
+from acme.integrations.model_providers.scripted import ScriptedFailure
+from acme.integrations.model_providers.types import ErrorKind, ProviderName
 from acme.om.agent_steps.types.agent_step import Actor, AgentStep, AgentStepType, Origin
 from acme.om.agent_steps.types.content import (
     Attachment,
@@ -29,22 +32,27 @@ from acme.om.agent_steps.types.content import (
     TextBlock,
     ToolResultBlock,
 )
-from acme.om.agent_steps.types.header import InputHeader, LoopOutcome
+from acme.om.agent_steps.types.header import InputHeader, LoopOutcome, ModelResponseHeader
 from acme.om.agents.types.kind import AgentKind, DoneRule, TreeLimits
 from acme.om.attribution.types.authority import AuthorityMode
 from acme.om.attribution.types.principal import Principal, PrincipalKind
 from acme.om.base import OmBase, new_id, utcnow
 from acme.om.context import TenantContext
 from acme.om.exceptions import NotFound
+from acme.om.language_models.types.fill import Fill
+from acme.om.spend_budgets.types.spend_budget import SpendBudgetScopeKind
 from acme.om.tools.attachments import AttachmentStoreInterface
 from acme.om.tools.tool import ToolInterface, ToolRuntime
 from acme.om.tools.types.policy import Target
 from acme.om.tools.types.tool import Effect, ToolClass, ToolFile, ToolInput, ToolSpec, WithFiles
+from acme.om.windows.rules import call_shape, prompt_bytes
 
+from contracts.factories import make_pdf
 from contracts.loops import ALLOWED, ASSISTANT, Loop, call, loop_over, reply, said
+from contracts.spend_budget_storage import make_spend_budget
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 56
-PDF = b"%PDF-1.7\n" + b"%" * 55
+PDF = make_pdf(2)
 
 
 class Store(AttachmentStoreInterface):
@@ -362,3 +370,246 @@ async def test_a_call_carries_only_its_own_sessions_files_each_read_under_that_s
     assert files_of(sent) == {own.id: PNG}, "never the other session's bytes"
     assert shown(sent) == [f"[File {other.id} is not shown: its bytes could not be read.]"]
     assert store.read == [(ours, own.id), (ours, other.id)], "every read under its own session"
+
+
+# The hold, the bytes a file holds, and a provider's refusal.
+
+
+def a_call(*files: tuple[Attachment, bytes]) -> ModelCall:
+    """A call that carries `files`, each where a person's message names it."""
+    blocks: list[Block] = [TextBlock(text="See these.")]
+    for file, _ in files:
+        image = file.media_type.startswith("image/")
+        blocks.append(
+            ImageBlock(attachment_id=file.id) if image else DocumentBlock(attachment_id=file.id)
+        )
+    return ModelCall(
+        model="claude-sonnet-5-5",
+        messages=(Message(role="user", blocks=tuple(blocks)),),
+        max_output_tokens=32_000,
+        files=tuple(
+            FileData(attachment_id=file.id, name=file.name, media_type=file.media_type, data=data)
+            for file, data in files
+        ),
+    )
+
+
+def prompt_held(call: ModelCall, provider: ProviderName) -> int:
+    fill = Fill(
+        provider=provider,
+        model=call.model,
+        max_output_tokens=call.max_output_tokens,
+        context_window=1_000_000,
+    )
+    return call_shape(call, fill).prompt.tokens
+
+
+def test_a_call_holds_each_file_at_the_most_its_provider_bills_never_its_bytes() -> None:
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * (3_000_000 - 4)
+    photo = placeholder("photo.jpg", "image/jpeg", jpeg)
+    book = make_pdf(100)
+    manual = placeholder("manual.pdf", "application/pdf", book)
+    notes = b"line\n" * 2_000
+    text = placeholder("notes.txt", "text/plain", notes)
+    bare = a_call()
+    text_bytes = len(prompt_bytes(a_call((photo, jpeg), (manual, book), (text, notes)), ()))
+
+    for provider in ProviderName:
+        limits = FILE_LIMITS[provider]
+        with_photo = a_call((photo, jpeg))
+        held = prompt_held(with_photo, provider) - len(prompt_bytes(with_photo, ()))
+        assert held == limits.image_tokens, "one image, whatever its size"
+        with_book = a_call((manual, book))
+        held = prompt_held(with_book, provider) - len(prompt_bytes(with_book, ()))
+        assert held == 100 * limits.page_tokens, "every page, at the ceiling for a page"
+        assert held > len(book), "a PDF's pages bill more than its bytes"
+        assert limits.tokens("text/plain", notes) == len(notes)
+        everything = a_call((photo, jpeg), (manual, book), (text, notes))
+        assert prompt_held(everything, provider) == (
+            text_bytes + limits.image_tokens + 100 * limits.page_tokens + len(notes)
+        )
+        assert prompt_held(bare, provider) == len(prompt_bytes(bare, ()))
+    anthropic = FILE_LIMITS[ProviderName.ANTHROPIC]
+    # The high-resolution tier's most, and a page's image and dense text.
+    assert anthropic.image_tokens >= 4_784 and anthropic.page_tokens >= 1_568 + 3_000
+    openai = FILE_LIMITS[ProviderName.OPENAI]
+    assert openai.image_tokens >= 30_000 * 1.2 and openai.page_tokens >= 2_500 * 1.2 + 3_000
+
+
+async def test_a_five_dollar_session_budget_lets_a_call_carrying_a_3_mb_photo_through(
+    tmp_path: Path,
+) -> None:
+    store = Store()
+    loop = loop_over(tmp_path, store=store)
+    agent_session_id = await loop.start()
+    await loop.managers.spend_budgets.create_spend_budget(
+        loop.owner,
+        make_spend_budget(
+            SpendBudgetScopeKind.AGENT_SESSION, str(agent_session_id), cost_micros=5_000_000
+        ),
+    )
+    data = PNG[:8] + b"\x00" * (3_000_000 - 8)
+    photo = placeholder("photo.png", "image/png", data)
+    held(store, loop, agent_session_id, photo, data)
+    await attach(loop, agent_session_id, photo)
+    loop.anthropic.add(reply(said("A photo of a bridge.")))
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED, "never parked by a hold past its cost"
+    (sent,) = loop.anthropic.calls
+    assert files_of(sent) == {photo.id: data}
+
+
+async def test_a_pdf_past_its_providers_pages_or_whose_pages_cannot_be_counted_is_not_sent(
+    tmp_path: Path,
+) -> None:
+    store = Store()
+    loop = loop_over(tmp_path, store=store)
+    agent_session_id = await loop.start()
+    long, short = make_pdf(101), make_pdf(100)
+    pageless = b"%PDF-1.7\n" + b"%" * 55
+    files = [
+        placeholder("long.pdf", "application/pdf", long),
+        placeholder("pageless.pdf", "application/pdf", pageless),
+        placeholder("short.pdf", "application/pdf", short),
+    ]
+    for file, data in zip(files, (long, pageless, short), strict=True):
+        held(store, loop, agent_session_id, file, data)
+    await attach(loop, agent_session_id, *files)
+    loop.anthropic.add(reply(said("One report.")))
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED
+    (sent,) = loop.anthropic.calls
+    assert files_of(sent) == {files[2].id: short}
+    assert shown(sent) == [
+        f"[File {files[0].id} is not shown: it has 101 pages, "
+        "past the 100 the model reads in one document.]",
+        f"[File {files[1].id} is not shown: its pages cannot be counted.]",
+    ]
+    # A tool's PDF past every provider's pages is never kept.
+    assert taken("application/pdf", long) == (
+        "it has 101 pages, past the 100 a model reads in one document"
+    )
+    assert taken("application/pdf", short) is None
+
+
+def test_pages_packed_in_an_object_stream_are_counted() -> None:
+    packed = b" ".join(b"<< /Type /Page /Parent 2 0 R >>" for _ in range(7))
+    squeezed = zlib.compress(packed)
+    data = (
+        b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Count 7 >>\nendobj\n"
+        b"3 0 obj\n<< /Type /ObjStm /N 7 /First 0 /Filter /FlateDecode /Length "
+        + str(len(squeezed)).encode()
+        + b" >>\nstream\n"
+        + squeezed
+        + b"\nendstream\nendobj\n"
+    )
+    assert pdf_pages(data) == 7
+    assert pdf_pages(data.replace(squeezed, b"\x00" * len(squeezed))) is None, "sealed"
+    assert pdf_pages(data.replace(b"/FlateDecode", b"/LZWDecode")) is None
+
+
+async def test_a_persons_file_whose_bytes_are_not_its_named_type_is_shown_as_the_reason(
+    tmp_path: Path,
+) -> None:
+    store = Store()
+    loop = loop_over(tmp_path, store=store)
+    agent_session_id = await loop.start()
+    jpeg = b"\xff\xd8\xff\xe0" + b"\x00" * 60
+    photo = placeholder("photo.png", "image/png", jpeg)
+    held(store, loop, agent_session_id, photo, jpeg)
+    await attach(loop, agent_session_id, photo)
+    loop.anthropic.add(reply(said("I cannot see it.")))
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED
+    (sent,) = loop.anthropic.calls
+    assert sent.files == () and shown(sent) == [
+        f"[File {photo.id} is not shown: its bytes are not of the media type it names.]"
+    ]
+    body, _ = anthropic_body(sent)
+    assert not [c for m in body["messages"] for c in m["content"] if c.get("type") == "image"]
+
+
+async def test_a_call_refused_over_its_files_marks_each_and_is_made_once_more_without_them(
+    tmp_path: Path,
+) -> None:
+    store = Store()
+    loop = loop_over(tmp_path, store=store)
+    agent_session_id = await loop.start()
+    report = placeholder("annual-report.pdf", "application/pdf", PDF)
+    plot = placeholder("latency.png", "image/png", PNG)
+    held(store, loop, agent_session_id, report, PDF)
+    held(store, loop, agent_session_id, plot, PNG)
+    await attach(loop, agent_session_id, report, plot)
+    refused = ScriptedFailure(
+        kind=ErrorKind.INVALID_REQUEST, status=400, message="The PDF is password protected."
+    )
+    loop.anthropic.add(refused, reply(said("I could not open the files.")))
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED, "the run goes on"
+    first, again = loop.anthropic.calls
+    assert files_of(first) == {report.id: PDF, plot.id: PNG}
+    reason = "the model's provider refused the request that carried it"
+    assert again.files == () and shown(again) == [
+        f"[File {report.id} is not shown: {reason}.]",
+        f"[File {plot.id} is not shown: {reason}.]",
+    ]
+    (closed,) = [
+        s
+        for s in await loop.history(agent_session_id)
+        if isinstance(s.header, ModelResponseHeader) and s.header.abandoned
+    ]
+    assert isinstance(closed.header, ModelResponseHeader)
+    assert closed.header.refused_files == (report.id, plot.id)
+    assert closed.header.refusal is ErrorKind.INVALID_REQUEST
+
+    # A later run never sends them.
+    await loop.say(agent_session_id, "Try again.")
+    loop.anthropic.add(reply(said("Still not.")))
+    await loop.loops.run(loop.owner, agent_session_id)
+    later = loop.anthropic.calls[-1]
+    assert later.files == () and len(shown(later)) == 2
+
+    # A refusal of a call that carries no file ends the run, as it did.
+    await loop.say(agent_session_id, "Once more.")
+    loop.anthropic.add(refused)
+    ended = await loop.loops.run(loop.owner, agent_session_id)
+    assert ended.outcome is LoopOutcome.ERRORED
+
+
+async def test_a_call_its_files_carry_past_the_window_marks_them_and_is_made_once_more(
+    tmp_path: Path,
+) -> None:
+    store = Store()
+    loop = loop_over(tmp_path, store=store)
+    agent_session_id = await loop.start()
+    report = placeholder("annual-report.pdf", "application/pdf", PDF)
+    held(store, loop, agent_session_id, report, PDF)
+    await attach(loop, agent_session_id, report)
+    loop.anthropic.add(
+        ScriptedFailure(kind=ErrorKind.CONTEXT_OVERFLOW, status=400, message="prompt is too long"),
+        reply(said("It is too long to read.")),
+    )
+
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED
+    _, again = loop.anthropic.calls
+    assert again.files == () and shown(again) == [
+        f"[File {report.id} is not shown: the request that carried it was past the model's window.]"
+    ]
+
+
+def test_every_provider_the_engine_names_has_a_row_of_file_limits() -> None:
+    assert set(FILE_LIMITS) == set(ProviderName)
+    for provider in ProviderName:
+        fill = Fill(provider=provider, model="m", max_output_tokens=1_000, context_window=100_000)
+        assert call_shape(a_call(), fill).prompt.tokens > 0, "every render holds its call"

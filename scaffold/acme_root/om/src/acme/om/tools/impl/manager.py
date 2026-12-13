@@ -680,16 +680,16 @@ class ToolsManagerImpl(ToolsManagerInterface):
     ) -> tuple[tuple[Attachment, ...], tuple[str, ...]]:
         """The files of a call's output that are kept, each as an attachment
         of the call's session, and a line for each one refused, with its
-        cause: one no model could read, by its media type or its size; one
-        whose bytes are not of the type it names, which its provider would
-        refuse on every call that carries it; one past the count; or one the
-        store refused."""
+        cause: one no model could read, by its media type, its size, or its
+        pages; one whose bytes are not of the type it names, which its
+        provider would refuse on every call that carries it; one past the
+        count; or one the store refused."""
         most = self._options.max_answer_files
         agent_session_id = request.agent_session_id
         kept: list[Attachment] = []
         refused: list[str] = []
         for file in files[:most]:
-            cause = taken(file.media_type, len(file.data))
+            cause = taken(file.media_type, file.data)
             if cause is None and not matches(file.media_type, file.data):
                 cause = f"its bytes are not a file of type {file.media_type}"
             if cause is None:

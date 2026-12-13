@@ -101,9 +101,9 @@ thing [Acme is made of](../../../../README.md).
 - **Answer with a file.** A tool's output may carry files, such as an
   image it read. Each is kept in the product's store as an attachment of
   the response, and the model reads it beside the output's text. A file
-  no model could read, by its type, its size, or bytes that are not of
-  its type, or one past the output's count, is refused, and the model
-  reads why (ADR 1050).
+  no model could read, by its type, its size, its pages, or bytes that
+  are not of its type, or one past the output's count, is refused, and
+  the model reads why (ADR 1050).
 - **Read an attachment** a range of lines or pages at a time, at most a
   bounded amount a call. A line or page longer than one read is read on
   from the offset the read before stopped at. How a file turns into text
