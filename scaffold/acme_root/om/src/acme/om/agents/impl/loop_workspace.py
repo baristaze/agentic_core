@@ -37,7 +37,6 @@ from acme.om.tools.rules import ISOLATION_REFUSED, named_snapshot, response_id
 
 log = logging.getLogger(__name__)
 
-AGENT_WORKSPACE_UNLOCK = "agent_workspace"
 LOST_SNAPSHOT = "the snapshot the workspace starts from is gone, or no longer matches what was kept"
 LOST_SOURCE = "what the workspace is rebuilt from is gone, or cannot be brought in"
 """The causes a park on a lost workspace names, the engine's own words: the
@@ -50,7 +49,7 @@ with the refusal's cause when it names one."""
 
 def lost_agent_workspace(park: Park) -> bool:
     """Whether a park waits for a person on a workspace that was lost."""
-    return park.reason is ParkReason.PERSON and park.unlock == AGENT_WORKSPACE_UNLOCK
+    return park.reason is ParkReason.PERSON and park.unlock == rules.AGENT_WORKSPACE_UNLOCK
 
 
 class LoopWorkspace(LoopCore):
@@ -284,13 +283,24 @@ class LoopWorkspace(LoopCore):
         if isinstance(refused, IsolationRefused) and refused.clears:
             # No host can give it the workspace yet: no weaker one, and the
             # call that needs it waits. It waits on the resource and asks
-            # again.
+            # again, soon after its first refusal and less often after each
+            # in a row, as its own parks count them.
             log.warning("session %s waits for a workspace: %s", run.agent_session_id, refused)
-            retry_at = self._clock() + self._options.agent_workspace_wait
+            steps = await self._history(
+                run.ctx, run.agent_session_id, since=run.start_seq - 1, own=run.own
+            )
+            options = self._options
+            wait = rules.workspace_wait(
+                rules.workspace_refusals(steps, run.loop_id) + 1,
+                refused.ready_in,
+                first=options.agent_workspace_first_wait,
+                growth=options.agent_workspace_growth,
+                cap=options.agent_workspace_wait,
+            )
             park = Park(
                 reason=ParkReason.LEASABLE_RESOURCE,
-                unlock=AGENT_WORKSPACE_UNLOCK,
-                retry_at=retry_at,
+                unlock=rules.AGENT_WORKSPACE_UNLOCK,
+                retry_at=self._clock() + wait,
                 unsettled=not settled,
                 cause=cause,
             )
@@ -311,7 +321,7 @@ class LoopWorkspace(LoopCore):
         log.error("session %s lost its workspace: %s", run.agent_session_id, refused)
         park = Park(
             reason=ParkReason.PERSON,
-            unlock=AGENT_WORKSPACE_UNLOCK,
+            unlock=rules.AGENT_WORKSPACE_UNLOCK,
             unsettled=not settled,
             cause=LOST_SNAPSHOT if restoring else LOST_SOURCE,
         )

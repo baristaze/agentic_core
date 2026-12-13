@@ -1,7 +1,7 @@
 """Pure rules of a loop: which loop a session has open, what of it is still
 unanswered, which controls ask something of it, how long a provider's
-error is waited on, when a call that keeps failing earns a notice, and the
-steps the engine writes of its own. Values in, values out; no clock, no
+error or a workspace no host can give yet is waited on, when a call that
+keeps failing earns a notice, and the steps the engine writes of its own. Values in, values out; no clock, no
 storage.
 
 A loop's history is read the same way by the run that writes it and by a
@@ -140,6 +140,9 @@ SPENDER_UNLOCK = "spender"
 """What a person-park the loop writes waits on: a decision on a call, a
 principal who can pay. A principal who holds the calls is attribution's
 (`PRINCIPAL_PARK`)."""
+AGENT_WORKSPACE_UNLOCK = "agent_workspace"
+"""What a park on the session's workspace waits on: one no host can give
+yet, on the resource, or one that was lost, for a person."""
 
 LONGEST_BACKOFF = timedelta(days=1)
 """Where the loop's own wait between a provider's errors stops growing. It
@@ -560,6 +563,43 @@ def retry_wait(
     if retry_after is None:
         return backoff
     return max(backoff, timedelta(seconds=retry_after))
+
+
+def workspace_refusals(steps: Sequence[AgentStep], loop_id: UUID) -> int:
+    """How many times in a row the loop has parked on the resource for a
+    workspace no host could give it yet: its parks on it since its latest
+    model response, or since it began, after its latest park of any other
+    kind. Each holds the same calls open."""
+    count = 0
+    for step in steps:
+        if step.loop_id != loop_id:
+            continue
+        header = step.header
+        if step.type is AgentStepType.MODEL_RESPONSE:
+            count = 0
+        elif isinstance(header, ParkedHeader):
+            park = header.park
+            waits = (
+                park.reason is ParkReason.LEASABLE_RESOURCE
+                and park.unlock == AGENT_WORKSPACE_UNLOCK
+            )
+            count = count + 1 if waits else 0
+    return count
+
+
+def workspace_wait(
+    refusals: int, ready_in: timedelta | None, *, first: timedelta, growth: float, cap: timedelta
+) -> timedelta:
+    """How long a loop no host can give its workspace waits before it asks
+    again, after `refusals` in a row (1 is the first): `first`, grown by
+    `growth` with each refusal in a row, up to `cap`. A refusal that says
+    how long the provider expects, `ready_in`, is asked again after that
+    long, never sooner than `first` nor later than `cap`, so no hint asks
+    a full provider at once or leaves a session parked for hours."""
+    if ready_in is not None:
+        return min(max(ready_in, first), cap)
+    policy = RetryPolicy(base=first.total_seconds(), cap=cap.total_seconds(), growth=growth)
+    return timedelta(seconds=policy.wait(refusals))
 
 
 def repeated_failure(steps: Sequence[AgentStep], loop_id: UUID, every: int) -> str | None:

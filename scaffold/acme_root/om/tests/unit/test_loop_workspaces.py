@@ -8,10 +8,13 @@ call that reaches it, after the model call that asked for it, and a
 loop whose calls reach none prepares none; a kind that prepares early is
 `test_loop_early_workspaces`'s. A prepare that waits for a workspace that may come parks the loop
 on `leasable_resource` with the call open, and the run that takes it up
-again runs the call once; a workspace whose durable state is gone parks
-it for a person. A park at a call its own run wrote is settled; one
+again runs the call once. It asks again soon after its first refusal,
+then at waits that grow to a cap, or after the time a refusal says the
+provider expects, within the same bounds. A workspace whose durable
+state is gone parks it for a person. A park at a call its own run wrote is settled; one
 written while a lost run's calls are settled is not."""
 
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -42,9 +45,12 @@ from acme.om.agent_steps.types.header import (
 from acme.om.agents.impl.loop import LoopOptions
 from acme.om.agents.impl.loop_workspace import REFUSED
 from acme.om.agents.rules import CHILDREN_PARK
-from acme.om.agents.types.run import RunEnd
+from acme.om.agents.types.run import LoopRun, RunEnd
+from acme.om.base import OmBase
 from acme.om.context import TenantContext
 from acme.om.tools.native.wait_for_sub_agents import WAIT_FOR_SUB_AGENTS
+from acme.om.tools.tool import ToolRuntime
+from acme.om.tools.types.tool import ToolInput
 
 from contracts import sub_agents
 from contracts.loops import (
@@ -320,7 +326,7 @@ async def test_a_workspace_that_must_wait_parks_with_its_call_open_and_runs_it_o
     assert (waiting.park.reason, waiting.park.unlock, waiting.park.retry_at) == (
         ParkReason.LEASABLE_RESOURCE,
         "agent_workspace",
-        loop.clock() + LoopOptions().agent_workspace_wait,
+        loop.clock() + LoopOptions().agent_workspace_first_wait,
     )
     assert waiting.park.cause == "no workspace is free yet", "its cause, never its message"
     assert not waiting.park.unsettled, "the call it holds open never ran"
@@ -343,6 +349,128 @@ async def test_a_workspace_that_must_wait_parks_with_its_call_open_and_runs_it_o
     history = await loop.history(agent_session_id)
     assert len(of_type(history, AgentStepType.TOOL_RESPONSE)) == 1
     assert "lookup found the total" in text_of(loop.anthropic.calls[-1]), "its result reached it"
+
+
+async def _at_retry(loop: Loop, agent_session_id: UUID, waiting: LoopRun) -> LoopRun:
+    """The run a park's retry time starts: the clock moved to it, the park
+    woken, and the loop taken up again."""
+    assert waiting.park is not None and waiting.park.retry_at is not None
+    loop.clock.now = waiting.park.retry_at
+    await loop.managers.agent_sessions.wake_agent_session(
+        loop.owner, agent_session_id, waiting.park
+    )
+    return await loop.loops.run(loop.owner, agent_session_id)
+
+
+async def test_a_workspace_that_comes_10_s_after_its_refusal_runs_its_call_within_15_s(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loop = hands_loop(tmp_path)
+    twin = loop.infra.get_agent_workspaces()
+    agent_session_id = await loop.start(HANDS.name)
+    await loop.say(agent_session_id, "What is the total?")
+    loop.anthropic.add(reply(use("lookup", use_id="use_lookup")), reply(said("The total is 12.")))
+    prepare, lookup = twin.prepare, loop.tools["lookup"]
+    run_lookup = lookup.run
+    asks: list[datetime] = []
+    ran_at: list[datetime] = []
+
+    async def timed(ctx: TenantContext, call_input: ToolInput, runtime: ToolRuntime) -> OmBase:
+        ran_at.append(loop.clock())
+        return await run_lookup(ctx, call_input, runtime)
+
+    async def starting(
+        org_id: UUID,
+        agent_workspace_id: UUID,
+        spec: IsolationSpec,
+        snapshot: bytes | None = None,
+        base: bytes | None = None,
+        *,
+        building: bool = False,
+    ) -> AgentWorkspace:
+        asks.append(loop.clock())
+        if loop.clock() < asks[0] + timedelta(seconds=10):
+            raise IsolationRefused("host-7 is starting", clears=True, cause="no host is free yet")
+        return await prepare(org_id, agent_workspace_id, spec, snapshot, base, building=building)
+
+    monkeypatch.setattr(twin, "prepare", starting)
+    monkeypatch.setattr(lookup, "run", timed)
+    run = await loop.loops.run(loop.owner, agent_session_id)
+    while run.end is RunEnd.PARKED and len(asks) < 10:
+        run = await _at_retry(loop, agent_session_id, run)
+
+    assert run.outcome is LoopOutcome.SUCCEEDED, "the workspace came, and the loop went on"
+    (ran,) = ran_at
+    assert ran - asks[0] <= timedelta(seconds=15), "not idle most of a minute"
+    assert lookup.ran_as == [loop.owner.user_id], "the call ran once"
+
+
+async def test_a_provider_that_stays_full_is_asked_at_waits_that_grow_to_the_cap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loop = hands_loop(tmp_path)
+    twin = loop.infra.get_agent_workspaces()
+    agent_session_id = await loop.start(HANDS.name)
+    await loop.say(agent_session_id, "What is the total?")
+    loop.anthropic.add(reply(use("lookup", use_id="use_lookup")))
+    asks: list[datetime] = []
+
+    async def full(*args: object, **kwargs: object) -> AgentWorkspace:
+        asks.append(loop.clock())
+        raise IsolationRefused("every host is full", clears=True, cause="no host is free yet")
+
+    monkeypatch.setattr(twin, "prepare", full)
+    run = await loop.loops.run(loop.owner, agent_session_id)
+    waits: list[timedelta] = []
+    while True:
+        assert run.end is RunEnd.PARKED and run.park is not None
+        assert run.park.retry_at is not None
+        waits.append(run.park.retry_at - loop.clock())
+        if run.park.retry_at > asks[0] + timedelta(minutes=10):
+            break
+        before = await loop.history(agent_session_id)
+        run = await _at_retry(loop, agent_session_id, run)
+        added = (await loop.history(agent_session_id))[len(before) :]
+        assert [step.type for step in added] == [
+            AgentStepType.CONTROL,  # the wake's unlock
+            AgentStepType.RESUMED,
+            AgentStepType.PARKED,
+        ], "an ask adds one park, and nothing but the wake that started it"
+
+    options = LoopOptions()
+    assert len(asks) <= 15, "a full provider is not flooded"
+    assert waits[0] == options.agent_workspace_first_wait
+    assert waits == sorted(waits), "each wait in a row is at least the one before"
+    assert max(waits) == options.agent_workspace_wait, "they reach the cap, and never pass it"
+    assert len(loop.anthropic.calls) == 1 and loop.tools["lookup"].ran_as == []
+
+
+@pytest.mark.parametrize(
+    ("ready_in", "waits"),
+    [
+        (timedelta(0), LoopOptions().agent_workspace_first_wait),
+        (timedelta(seconds=20), timedelta(seconds=20)),
+        (timedelta(hours=3), LoopOptions().agent_workspace_wait),
+    ],
+    ids=["none-waits-the-first-wait", "within-waits-as-said", "hours-wait-the-cap"],
+)
+async def test_a_refusal_that_says_when_a_workspace_comes_is_asked_again_then_within_bounds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ready_in: timedelta, waits: timedelta
+) -> None:
+    loop = hands_loop(tmp_path)
+    twin = loop.infra.get_agent_workspaces()
+    agent_session_id = await loop.start(HANDS.name)
+    await loop.say(agent_session_id, "What is the total?")
+    loop.anthropic.add(reply(use("lookup", use_id="use_lookup")))
+
+    async def expecting(*args: object, **kwargs: object) -> AgentWorkspace:
+        raise IsolationRefused("host-7 is starting", clears=True, ready_in=ready_in)
+
+    monkeypatch.setattr(twin, "prepare", expecting)
+    run = await loop.loops.run(loop.owner, agent_session_id)
+
+    assert run.end is RunEnd.PARKED and run.park is not None
+    assert run.park.retry_at == loop.clock() + waits
 
 
 async def test_a_lost_workspace_parks_for_a_person_at_the_call_that_needs_it(

@@ -1063,7 +1063,11 @@ refusal's cause, so the session's next input starts a loop that reads
 why. One that waits for a
 workspace that may come, with no host free yet or a VM still starting,
 parks the loop on the resource with the call open, and the loop asks
-again after a wait: once the workspace comes, the same call runs once,
+again after a wait. The first wait is short, since such a workspace is
+often seconds away, and each refusal in a row grows the next up to a
+cap, so a provider that stays full is asked seldom. A refusal may say
+how long the provider expects, and the loop then waits that long,
+within the same bounds. Once the workspace comes, the same call runs once,
 under its idempotency key. Either step names the refusal's cause, for a
 person to read: what the spec asks that the provider cannot meet, or the
 setup command that failed and its exit code. A cause never holds a

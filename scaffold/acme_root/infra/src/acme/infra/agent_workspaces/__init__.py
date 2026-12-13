@@ -35,6 +35,7 @@ the loop parks, loudly, for a person."""
 
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Collection
+from datetime import timedelta
 from enum import StrEnum
 from typing import Self
 from uuid import UUID
@@ -150,7 +151,10 @@ class IsolationRefused(InfraValidationFailed):
     never met with something weaker. A refusal that `clears` waits for a
     workspace that may come, and the loop that asked parks on the resource
     and asks again. Any other, such as a spec the provider does not
-    support, never clears, and the loop that asked ends `errored`.
+    support, never clears, and the loop that asked ends `errored`. A
+    refusal that clears may say, in `ready_in`, how long the provider
+    expects before the workspace can come, such as the rest of a start it
+    knows the length of: the loop asks again then, within its own bounds.
 
     The message is the log's. `cause` is what a person reads on the step
     that ends or parks the loop: text composed from what the spec declares,
@@ -162,11 +166,17 @@ class IsolationRefused(InfraValidationFailed):
     code = "isolation_refused"
 
     def __init__(
-        self, message: str | None = None, *, clears: bool = False, cause: str | None = None
+        self,
+        message: str | None = None,
+        *,
+        clears: bool = False,
+        cause: str | None = None,
+        ready_in: timedelta | None = None,
     ) -> None:
         super().__init__(message)
         self.clears = clears
         self.cause = cause
+        self.ready_in = ready_in
 
 
 _CAUSE_COMMAND = 300

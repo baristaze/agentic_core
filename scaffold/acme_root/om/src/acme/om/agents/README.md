@@ -244,7 +244,9 @@ of](../../../../README.md).
   ends the loop at the call that asked, each call left open answered
   with the cause. A prepare that waits for a workspace that may come parks the
   loop on `leasable_resource` with its call open, and it asks again
-  after a wait; the call then runs once. A workspace whose durable state
+  after a wait that starts short and grows with each refusal in a row up
+  to a cap, or after the time the refusal says the provider expects,
+  within the same bounds; the call then runs once. A workspace whose durable state
   is gone parks the loop, loudly, for a person. The step that ends or parks the
   loop names its cause for a person: what the spec asks that the
   provider cannot meet, a setup command and how it ended, or what was
