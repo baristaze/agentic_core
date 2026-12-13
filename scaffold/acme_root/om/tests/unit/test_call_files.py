@@ -518,7 +518,10 @@ def test_pages_packed_in_an_object_stream_are_counted() -> None:
 
 def test_a_pdf_crafted_with_many_object_stream_markers_is_counted_within_a_second() -> None:
     largest = max(limits.max_file_bytes for limits in FILE_LIMITS.values())
-    head, tail = b"%PDF-1.7\n<< /Type /Page >>\n", b"stream\n" + zlib.compress(b"") + b"\nendstream\n"
+    head, tail = (
+        b"%PDF-1.7\n<< /Type /Page >>\n",
+        b"stream\n" + zlib.compress(b"") + b"\nendstream\n",
+    )
     each_its_own = b"1 0 obj << /Type /ObjStm /Filter /FlateDecode >> "
     one_object = b"/Type /ObjStm "
     crafted = [

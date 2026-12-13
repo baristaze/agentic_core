@@ -35,6 +35,7 @@ IMAGES = ("image/gif", "image/jpeg", "image/png", "image/webp")
 PDF = "application/pdf"
 TEXT = "text/plain"
 
+
 class FileLimits(InfraModel):
     """What one provider's calls carry of files."""
 
