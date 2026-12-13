@@ -5,6 +5,8 @@ test planted: MOD-01's, a model named where no model is named, or,
 where a deviation is recorded, PRV-06's, a gate with a default.
 """
 
+from dataclasses import replace
+
 import pytest
 
 pytest.importorskip("tomllib")
@@ -174,7 +176,7 @@ def test_a_rule_that_raises_exits_2_and_the_others_still_run(tmp_path, monkeypat
         raise RuntimeError("boom")
 
     rule = registry.RULES["TOL-01"]
-    monkeypatch.setitem(registry.RULES, "TOL-01", type(rule)(**{**rule.__dict__, "check": broken}))
+    monkeypatch.setitem(registry.RULES, "TOL-01", replace(rule, check=broken))
     write_project(tmp_path, BAD)
     code, out, err = check(tmp_path)
     assert code == 2
