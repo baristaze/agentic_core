@@ -152,10 +152,10 @@ call. An attachment sits in the step as a placeholder (id, name, media
 type, size, keyed hash), never as bytes. The bytes live in blob storage,
 sealed like the step, and are read for each call under the session's
 key. They render into a request deterministically, within the model's
-limits: the media types its provider takes, the bytes of one file and of
-one request, and the files one request carries. A file past them renders
-as its label and the reason, judged where the request first names it,
-so the call goes on, the prompt stays stable, and its cache stays warm.
+limits: its provider's media types, sizes, and count of files. A file
+past them renders as its label and the reason, judged where the request
+first names it, so the call goes on, the prompt stays stable, and its
+cache stays warm.
 
 **Source.** Steps, What a Step Carries.
 
