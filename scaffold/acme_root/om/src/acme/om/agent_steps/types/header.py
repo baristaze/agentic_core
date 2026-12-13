@@ -17,7 +17,8 @@ from uuid import UUID
 
 from pydantic import BeforeValidator, Field, model_validator
 
-from acme.integrations.model_providers.types import StopReason, Usage
+from acme.integrations.model_providers.files import MOST_CALL_FILES
+from acme.integrations.model_providers.types import ErrorKind, StopReason, Usage
 from acme.om.agent_steps.types.content import MAX_NAME, Stored
 from acme.om.attribution.types.authority import AuthorityMode, Visibility
 from acme.om.attribution.types.principal import AgentRef, Principal
@@ -330,13 +331,17 @@ class ModelResponseHeader(OmBase):
     arrived; `abandoned` marks the close of a request that never got its
     response, written by the run that saw its call fail or by a new run
     that found it open. `stop_reason` is why the provider stopped, when it
-    said."""
+    said. `refused_files` names, by attachment id, the files a call carried
+    when its provider refused it whole, and `refusal` the kind of that
+    refusal: no later request carries them."""
 
     kind: Literal["model_response"] = "model_response"
     truncated: bool = False
     abandoned: bool = False
     usage: Usage | None = None  # what the provider reported the call used
     stop_reason: StopReason | None = None
+    refused_files: tuple[UUID, ...] = Field(default=(), max_length=MOST_CALL_FILES)
+    refusal: ErrorKind | None = None
 
 
 class ToolRequestHeader(OmBase):

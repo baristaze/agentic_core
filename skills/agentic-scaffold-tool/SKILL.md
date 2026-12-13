@@ -155,7 +155,11 @@ contract.
    before `run` starts anything, as when the work's system refuses the
    job, releases it. A secret goes by name: declared in the spec's
    `secrets` as a `SecretUse`, and passed by name to `runtime.run`.
-   An `unsafe` tool runs one command a call.
+   An `unsafe` tool runs one command a call. A tool that answers with a
+   file, such as an image it read, has its output model inherit
+   `WithFiles` and puts each `ToolFile` in `files`: the engine keeps it
+   as an attachment and the model reads it beside the output's text,
+   shape `Screenshot` in `om/tests/unit/test_call_files.py`.
 6. The tests build the tool and run it through the tools manager over
    the twin transport, as the loop runs a call:
    - a registry holds it, `ToolRegistry([...])`, with the product's

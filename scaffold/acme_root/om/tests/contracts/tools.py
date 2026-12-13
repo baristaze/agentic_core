@@ -62,6 +62,7 @@ from acme.om.privacy.impl.records import RecordSealKeysImpl
 from acme.om.privacy.impl.snapshots import SnapshotSealKeysImpl
 from acme.om.storage.impl.memory import StorageMemoryImpl
 from acme.om.tenancy.rules import permissions_of
+from acme.om.tools.impl.attachments import AttachmentStoreNullImpl
 from acme.om.tools.impl.bases import AgentWorkspaceBases
 from acme.om.tools.impl.manager import ToolsManagerImpl, ToolsOptions
 from acme.om.tools.impl.snapshots import SnapshotStore
@@ -346,6 +347,7 @@ def tools_over(
         snapshots=snapshots,
         bases=bases,
         sleep=sleep,
+        attachments=AttachmentStoreNullImpl(),
     )
     return Tools(manager, steps, change_events, storage, clock, attribution, waits, members)
 

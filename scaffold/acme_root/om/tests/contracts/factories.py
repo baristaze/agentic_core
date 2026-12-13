@@ -186,3 +186,22 @@ def make_invitation(
         provider_invitation_id=provider_invitation_id or f"invitation_{invitation_id.hex}",
         expires_at=now + expires_in,
     )
+
+
+def make_pdf(pages: int, size: int | None = None) -> bytes:
+    """A PDF of `pages` pages, each its own page object, padded with a
+    comment to `size` bytes when given."""
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids ["
+        + b" ".join(f"{3 + n} 0 R".encode() for n in range(pages))
+        + f"] /Count {pages} >>".encode(),
+        *(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>" for _ in range(pages)),
+    ]
+    data = b"%PDF-1.7\n" + b"".join(
+        f"{n} 0 obj\n".encode() + body + b"\nendobj\n" for n, body in enumerate(objects, 1)
+    )
+    data += b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+    if size is not None:
+        data += b"%" * (size - len(data))
+    return data

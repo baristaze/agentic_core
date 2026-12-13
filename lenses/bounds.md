@@ -84,7 +84,9 @@ that bound, and the fees of the provider's own tools. The highest rate
 includes a cache write when the request writes cache, and a long-context
 tier, which raises output rates too, when the prompt can cross it. The
 prompt's size is the provider's count or a proven upper bound, never a
-local estimate. A job's worst case is its rate times its deadline.
+local estimate: a file at the most its provider bills for it, and a
+call that carries a PDF at the model's window. A job's worst case is its
+rate times its deadline.
 
 **Source.** Bounds and Budgets, One Gate, Before the Call.
 
@@ -93,8 +95,9 @@ source of the prompt's size; the exposure of a job.
 
 **Violation.** An exposure at the base input rate when the request
 writes cache or can cross a tier; a prompt size from a local estimate;
-thinking or a provider tool's fee left out; a job held for less than its
-rate times its deadline.
+a file counted by its bytes as tokens, or a call that carries a PDF
+held below the model's window; thinking or a provider tool's fee left
+out; a job held for less than its rate times its deadline.
 
 **Severity.** high
 

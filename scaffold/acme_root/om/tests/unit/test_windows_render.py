@@ -2,12 +2,18 @@
 same bytes, each request's prompt is the prefix of the next one's, a change
 in a layer changes only what follows it, and only principals' messages
 feed the pinned zone while a summary, an event, and a stranger's words
-render as data."""
+render as data. A call's files render within the model's limits, each
+judged where the request first names it: one past them is its label and
+the reason, and the same window renders the same call."""
 
 from collections.abc import Sequence
 from itertools import pairwise
+from uuid import UUID
 
-from acme.integrations.model_providers.calls import Message, ModelCall, ToolSpec
+from acme.integrations.model_providers.anthropic import request_body as anthropic_body
+from acme.integrations.model_providers.calls import FileData, Message, ModelCall, ToolSpec
+from acme.integrations.model_providers.files import FILE_LIMITS, MIB, PDF
+from acme.integrations.model_providers.openai import request_body as openai_body
 from acme.integrations.model_providers.types import ProviderName, Usage
 from acme.om.agent_steps.types.agent_step import Actor, AgentStep, AgentStepType, Origin
 from acme.om.agent_steps.types.content import (
@@ -27,6 +33,7 @@ from acme.om.windows import rules
 from acme.om.windows.types.kind import KindPrompts
 from acme.om.windows.types.policy import CompactionPolicy
 
+from contracts.factories import make_pdf
 from contracts.histories import AT, MAIN_FILL, History
 
 FILL = Fill(
@@ -414,3 +421,127 @@ def test_a_file_an_input_carries_renders_as_data_labelled_with_its_origin() -> N
     assert document == DocumentBlock(attachment_id=report.id)
     assert 'origin="file"' in draft.call.system[-1].text, "the notice names a file as data"
     assert draft.attachments == (plot, report)
+
+
+# A call's files, within the model's limits.
+
+
+def a_file(name: str, media_type: str, size: int) -> Attachment:
+    return Attachment(id=new_id(), name=name, media_type=media_type, size=size, hash="k:1")
+
+
+def attached(history: History, *files: Attachment) -> AgentStep:
+    """A person's message that carries `files`, each as an image or a
+    document by its media type."""
+    blocks: list[TextBlock | ImageBlock | DocumentBlock] = [TextBlock(text="See these.")]
+    for file in files:
+        image = file.media_type.startswith("image/")
+        blocks.append(
+            ImageBlock(attachment_id=file.id) if image else DocumentBlock(attachment_id=file.id)
+        )
+    return history.add(
+        type=AgentStepType.MESSAGE,
+        actor=Actor.PERSON,
+        origin=Origin.PORTAL,
+        header=InputHeader(principal=history.person),
+        content=Content(blocks=tuple(blocks)),
+        children=Children(attachments=files),
+    )
+
+
+def not_shown(call: ModelCall) -> list[str]:
+    return [
+        block.text
+        for message in call.messages
+        for block in message.blocks
+        if isinstance(block, TextBlock) and block.text.startswith("[File ")
+    ]
+
+
+def read_all(draft: rules.Draft) -> ModelCall:
+    """The call with the bytes of every file it carries, as the loop reads
+    them."""
+    read: dict[UUID, FileData | str] = {
+        file.id: FileData(
+            attachment_id=file.id,
+            name=file.name,
+            media_type=file.media_type,
+            data=make_pdf(1, file.size) if file.media_type == PDF else b"\x00" * file.size,
+        )
+        for file in draft.attachments
+    }
+    return rules.with_files(draft.call, read, FILE_LIMITS[ProviderName.ANTHROPIC])
+
+
+def test_a_file_past_the_models_limits_renders_as_its_label_and_the_reason() -> None:
+    history = History()
+    small = a_file("plot.png", "image/png", 1_000)
+    large = a_file("photo.png", "image/png", 3_750_001)
+    bitmap = a_file("scan.bmp", "image/bmp", 1_000)
+    sheet = a_file("weekly.csv", "text/csv", 1_000)
+    attached(history, small, large, bitmap, sheet)
+
+    draft = render(history.steps)
+
+    assert draft.attachments == (small,), "only what the call carries is read"
+    assert not_shown(draft.call) == [
+        f"[File {large.id} is not shown: it is 3750001 bytes, "
+        "past the 3750000 the model reads in one image.]",
+        f"[File {bitmap.id} is not shown: the model reads no image of this type.]",
+        f"[File {sheet.id} is not shown: the model reads no document of this type.]",
+    ]
+    (turn,) = draft.call.messages
+    labels = [b.text for b in turn.blocks if isinstance(b, TextBlock) and "<data" in b.text]
+    assert len(labels) == 4, "each file keeps its label"
+    # The call goes on: both providers take what it carries.
+    carried = read_all(draft)
+    anthropic_body(carried)
+    openai_body(carried.model_copy(update={"model": "gpt-5.5"}))
+
+
+def test_past_the_count_or_the_bytes_of_one_call_a_later_file_renders_as_the_reason() -> None:
+    history = History()
+    images = [a_file(f"frame-{n}.png", "image/png", 10) for n in range(21)]
+    attached(history, *images)
+    draft = render(history.steps)
+    assert draft.attachments == tuple(images[:20])
+    assert not_shown(draft.call) == [
+        f"[File {images[20].id} is not shown: the request carries 20 files at most.]"
+    ]
+
+    history = History()
+    pages = [a_file(f"part-{n}.pdf", "application/pdf", 4 * MIB) for n in range(5)]
+    attached(history, *pages)
+    draft = render(history.steps)
+    assert draft.attachments == tuple(pages[:4])
+    assert not_shown(draft.call) == [
+        f"[File {pages[4].id} is not shown: the request carries {16 * MIB} bytes of files at most.]"
+    ]
+    carried = read_all(draft)
+    assert sum(len(file.data) for file in carried.files) == 16 * MIB
+    anthropic_body(carried)
+
+
+def test_the_same_window_renders_the_same_call_and_a_files_place_never_moves() -> None:
+    history = History()
+    first = [a_file(f"frame-{n}.png", "image/png", 10) for n in range(19)]
+    attached(history, *first)
+    before = render(history.steps)
+    again = render(history.steps)
+    assert again.call == before.call and again.attachments == before.attachments
+    assert read_all(again) == read_all(before)
+    assert rules.prompt_bytes(again.call, again.attachments) == rules.prompt_bytes(
+        before.call, before.attachments
+    )
+
+    # Two more files: the first fills the count, the second is past it, and
+    # every file before them renders as it did.
+    later = [a_file("frame-19.png", "image/png", 10), a_file("frame-20.png", "image/png", 10)]
+    attached(history, *later)
+    after = render(history.steps)
+    blocks = before.call.messages[0].blocks
+    assert after.call.messages[0].blocks[: len(blocks)] == blocks
+    assert after.attachments == (*before.attachments, later[0])
+    assert not_shown(after.call) == [
+        f"[File {later[1].id} is not shown: the request carries 20 files at most.]"
+    ]

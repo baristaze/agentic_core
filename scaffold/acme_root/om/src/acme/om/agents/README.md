@@ -92,8 +92,14 @@ of](../../../../README.md).
 - **Submit** a result through the gate.
 - **Run** a loop. A run takes up the loop an input woke, or one a park
   let go. It checks the session's isolation spec first, renders a
-  request, passes the budget gate, writes the request, calls the model,
-  and writes the response. Then it runs each tool call the model asked
+  request, reads the bytes of the files it carries from the product's
+  store under the session, once a run, passes the budget gate, writes
+  the request, calls the model, and writes the response. A file the store
+  cannot give, whose bytes are not of its type, or a PDF past the pages
+  its provider reads, is shown as the reason, and the call goes on. A
+  call its provider refuses over the files it carries marks each of them,
+  and is made once more without them (ADR 1050).
+  Then it runs each tool call the model asked
   for, one after another in the order the model made them (ADR 1047),
   through policy and the transport, writing every request before any is
   decided. A call that waits for a person is put off: the calls after it

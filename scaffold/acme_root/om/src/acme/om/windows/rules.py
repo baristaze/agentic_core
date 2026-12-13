@@ -8,7 +8,11 @@ prompts, the session's standing text, and the engine's notice of what data
 is, the tools sorted by name, the pinned zone and the latest summary, the window's steps since the
 summary, the new inputs, and the agent's plan last. An input renders where
 the request that delivered it sits, so one request's prompt is the prefix
-of the next one's, and the provider's cache stays warm.
+of the next one's, and the provider's cache stays warm. A file renders
+where the step that holds it sits, within its model's limits (the count,
+the size, and the media types its provider takes), judged in the order the
+request names files: one past them is in its place as the reason it is not
+shown, and the request goes on.
 
 Two trust tiers stay apart. A principal's message, and the standing text
 a principal pinned, render as themselves; an event, a summary, the plan,
@@ -28,7 +32,15 @@ from typing import Any, Literal
 from uuid import UUID
 
 from acme.infra.base import thaw_mapping
-from acme.integrations.model_providers.calls import Message, ModelCall, OutputSchema, ToolSpec
+from acme.integrations.model_providers.calls import (
+    FileData,
+    Message,
+    ModelCall,
+    OutputSchema,
+    ToolSpec,
+)
+from acme.integrations.model_providers.files import FILE_LIMITS, FileLimits
+from acme.integrations.model_providers.types import ErrorKind
 from acme.om.agent_steps.rules import completes
 from acme.om.agent_steps.types.agent_step import Actor, AgentStep, AgentStepType, Origin
 from acme.om.agent_steps.types.content import (
@@ -210,14 +222,23 @@ def prompt_bytes(call: ModelCall, attachments: Sequence[Attachment]) -> bytes:
 
 def call_shape(call: ModelCall, fill: Fill) -> CallShape:
     """What the gate holds of a call before it is made. The prompt's size is
-    a proven upper bound, never an estimate: the bytes of the call's JSON,
-    every text in it included, are at least as many as the tokens a provider
+    an upper bound, never an estimate: the bytes of the call's JSON, every
+    text in it included, are at least as many as the tokens a provider
     counts of that text, since a token stands for one byte of it or more and
     the JSON's own keys outnumber the few tokens a provider adds to frame a
-    turn; each file's bytes are added whole. A call with a cache marker
-    writes the provider's short cache. The output bound is the fill's, and
-    thinking is billed inside it."""
-    size = len(prompt_bytes(call, ())) + sum(len(file.data) for file in call.files)
+    turn. Each file adds the most its provider bills for it, never its bytes
+    as tokens: an image its provider's ceiling for one image, and a text its
+    bytes. A call that carries a PDF holds its prompt at the fill's whole
+    window: no provider names a ceiling for a page's text, and a call past
+    the window is refused unbilled. A call with a cache marker writes the
+    provider's short cache. The output bound is the fill's, and thinking is
+    billed inside it."""
+    limits = FILE_LIMITS[fill.provider]
+    held = [limits.tokens(file.media_type, file.data) for file in call.files]
+    if None in held:
+        size = fill.context_window
+    else:
+        size = len(prompt_bytes(call, ())) + sum(hold for hold in held if hold is not None)
     marked = (
         call.system_cache
         or call.system_break is not None
@@ -228,6 +249,49 @@ def call_shape(call: ModelCall, fill: Fill) -> CallShape:
         cache=CacheWrite.SHORT if marked else CacheWrite.NONE,
         output_bound=fill.max_output_tokens,
     )
+
+
+def with_files(
+    call: ModelCall, read: Mapping[UUID, FileData | str], limits: FileLimits
+) -> ModelCall:
+    """`call` with the bytes of the files it carries, as they were read for
+    it, by attachment id: a file whose bytes were not read, or a PDF whose
+    pages cannot be counted or are past the most its provider reads, is in
+    its place as the reason, as one past the model's limits is, and the
+    call goes on."""
+    carried: dict[UUID, FileData | str] = {}
+    for attachment_id, got in read.items():
+        refused = None
+        if isinstance(got, FileData):
+            refused = limits.pages_refusal(got.media_type, got.data)
+        carried[attachment_id] = got if refused is None else refused
+
+    def shown(block: Block) -> Block:
+        if isinstance(block, ImageBlock | DocumentBlock):
+            got = carried.get(block.attachment_id)
+            if not isinstance(got, FileData):
+                return not_shown(block.attachment_id, got or "its bytes were not read")
+        return block
+
+    def shown_part(part: ResultPart) -> ResultPart:
+        if isinstance(part, ImageBlock | DocumentBlock):
+            got = carried.get(part.attachment_id)
+            if not isinstance(got, FileData):
+                return not_shown(part.attachment_id, got or "its bytes were not read")
+        return part
+
+    messages: list[Message] = []
+    for message in call.messages:
+        blocks: list[Block] = []
+        for block in message.blocks:
+            if isinstance(block, ToolResultBlock):
+                parts = tuple(shown_part(part) for part in block.parts)
+                blocks.append(block.model_copy(update={"parts": parts}))
+            else:
+                blocks.append(shown(block))
+        messages.append(message.model_copy(update={"blocks": tuple(blocks)}))
+    files = tuple(got for got in carried.values() if isinstance(got, FileData))
+    return call.model_copy(update={"messages": tuple(messages), "files": files})
 
 
 # The main conversation within a run of steps.
@@ -533,35 +597,97 @@ def _files(blocks: Sequence[Block | ResultPart]) -> list[ImageBlock | DocumentBl
     return [block for block in blocks if isinstance(block, ImageBlock | DocumentBlock)]
 
 
+def not_shown(attachment_id: UUID, reason: str) -> TextBlock:
+    """What stands in a request where a file it cannot carry would be: the
+    file, by its attachment's id, and why it is not shown."""
+    return TextBlock(text=f"[File {attachment_id} is not shown: {reason}.]")
+
+
+REFUSALS: Mapping[ErrorKind, str] = {
+    ErrorKind.INVALID_REQUEST: "the model's provider refused the request that carried it",
+    ErrorKind.CONTEXT_OVERFLOW: "the request that carried it was past the model's window",
+}
+"""Why a file a provider refused a call over is not shown, by the kind of
+the refusal."""
+
+
+def refused_files(steps: Sequence[AgentStep]) -> dict[UUID, str]:
+    """The files a provider refused a call over, from every response of the
+    history that marks them, each with the refusal as its reason: no later
+    request carries them."""
+    refused: dict[UUID, str] = {}
+    for step in steps:
+        header = step.header
+        if isinstance(header, ModelResponseHeader) and header.refused_files:
+            kind = header.refusal or ErrorKind.INVALID_REQUEST
+            reason = REFUSALS.get(kind, REFUSALS[ErrorKind.INVALID_REQUEST])
+            for attachment_id in header.refused_files:
+                refused.setdefault(attachment_id, reason)
+    return refused
+
+
 class _Walk:
     """One render's walk over a window: the turns it emits, and the
-    placeholders of the files they name."""
+    placeholders of the files they carry. Each file is judged once, where
+    the request first names it, against the model's limits and the files
+    before it alone, so a request's files stay as they were in the next
+    one's prefix. A file past them is in its place as the reason."""
 
-    def __init__(self, ex: Exchanges, policy: CompactionPolicy) -> None:
+    def __init__(
+        self,
+        ex: Exchanges,
+        policy: CompactionPolicy,
+        limits: FileLimits,
+        refused: Mapping[UUID, str],
+    ) -> None:
         self.ex = ex
         self.policy = policy
+        self.limits = limits
         self.messages: list[tuple[Role, list[Block]]] = []
         self.attachments: dict[UUID, Attachment] = {}
+        self.refused: dict[UUID, str] = dict(refused)
+        self.carried = 0
 
     def emit(self, role: Role, blocks: list[Block]) -> None:
         if blocks:
             self.messages.append((role, blocks))
 
-    def files_of(self, step: AgentStep, blocks: Sequence[Block | ResultPart]) -> list[Block]:
+    def _refusal(self, attachment: Attachment, block: ImageBlock | DocumentBlock) -> str | None:
+        if attachment.id in self.attachments:
+            return None
+        if attachment.id in self.refused:
+            return self.refused[attachment.id]
+        limits = self.limits
+        kind = "image" if isinstance(block, ImageBlock) else "document"
+        reason = limits.refusal(kind, attachment.media_type, attachment.size)
+        if reason is None and len(self.attachments) >= limits.max_files:
+            reason = f"the request carries {limits.max_files} files at most"
+        if reason is None and self.carried + attachment.size > limits.max_call_bytes:
+            reason = f"the request carries {limits.max_call_bytes} bytes of files at most"
+        if reason is None:
+            self.attachments[attachment.id] = attachment
+            self.carried += attachment.size
+        else:
+            self.refused[attachment.id] = reason
+        return reason
+
+    def shown(
+        self, step: AgentStep, block: ImageBlock | DocumentBlock
+    ) -> TextBlock | ImageBlock | DocumentBlock:
+        """A file the step holds as the request carries it: itself, or the
+        reason it is not shown."""
         held = {attachment.id: attachment for attachment in step.children.attachments}
-        named = _files(blocks)
-        for block in named:
-            self.attachments.setdefault(block.attachment_id, held[block.attachment_id])
-        return list(named)
+        reason = self._refusal(held[block.attachment_id], block)
+        return block if reason is None else not_shown(block.attachment_id, reason)
 
     def labelled(self, step: AgentStep) -> list[Block]:
         """An input's files, each after a label that names it as data: its
         name, the input it came with, that input's step, and the
         attachment's id, which a bounded read of it names."""
-        self.files_of(step, step.content.blocks)
+        held = {attachment.id: attachment for attachment in step.children.attachments}
         labelled: list[Block] = []
         for block in _files(step.content.blocks):
-            attachment = self.attachments[block.attachment_id]
+            attachment = held[block.attachment_id]
             label = data_block(
                 "file",
                 attachment.name,
@@ -571,7 +697,7 @@ class _Walk:
                 attachment=attachment.id,
                 media_type=attachment.media_type,
             )
-            labelled.extend((label, block))
+            labelled.extend((label, self.shown(step, block)))
         return labelled
 
     def deliverable(self, step: AgentStep) -> list[Block]:
@@ -605,7 +731,10 @@ class _Walk:
             parts = (head, notice, tail, *rest)
         else:
             parts = result.parts
-        self.files_of(answer, parts)
+        parts = tuple(
+            self.shown(answer, part) if isinstance(part, ImageBlock | DocumentBlock) else part
+            for part in parts
+        )
         return ToolResultBlock(tool_use_id=use.id, parts=parts, is_error=result.is_error)
 
 
@@ -656,14 +785,19 @@ def _input_text(step: AgentStep) -> str:
 
 
 def _conversation(
-    window: Sequence[AgentStep], ex: Exchanges, elide_before: int | None, policy: CompactionPolicy
+    window: Sequence[AgentStep],
+    ex: Exchanges,
+    elide_before: int | None,
+    policy: CompactionPolicy,
+    limits: FileLimits,
+    refused: Mapping[UUID, str],
 ) -> tuple[_Walk, list[AgentStep]]:
     """The window's turns, and the inputs in it no request has delivered.
     A request's inputs render as the turn before its response, and a
     response's tool results as the turn after it, in the order of its uses.
     A tool result longer than `elide_over` renders as a stub once the model
     has read and answered it before the step at `elide_before`."""
-    walk = _Walk(ex, policy)
+    walk = _Walk(ex, policy, limits, refused)
     inside = {step.id for step in window}
     answered_at = sorted(response.seq for response in ex.responses.values())
     for step in window:
@@ -856,7 +990,14 @@ def render_main(
             lead.append(pinned_block(zone))
         text = summary_text(steps, summary)
         lead.append(data_block("summary", text, first_seq=span.first_seq, last_seq=span.last_seq))
-    walk, new = _conversation(steps[start:], ex, None if summary is None else summary.seq, policy)
+    walk, new = _conversation(
+        steps[start:],
+        ex,
+        None if summary is None else summary.seq,
+        policy,
+        FILE_LIMITS[fill.provider],
+        refused_files(steps),
+    )
     messages: list[tuple[Role, list[Block]]] = [("user", lead)] if lead else []
     messages.extend(walk.messages)
     if new:
@@ -905,7 +1046,9 @@ def render_side(
         if index in cuts:
             start = index
     window = steps[start:end]
-    walk, new = _conversation(window, ex, None, policy)
+    walk, new = _conversation(
+        window, ex, None, policy, FILE_LIMITS[fill.provider], refused_files(steps)
+    )
     messages = list(walk.messages)
     if new:
         messages.append(("user", [block for step in new for block in walk.deliverable(step)]))

@@ -27,7 +27,7 @@ from acme.infra.trust import install_trust_store
 from acme.om.agent_sessions.kinds import LOOP_LANE, AgentSessionWorkKind
 from acme.om.agents.types.kind import AgentKind
 from acme.om.root import KINDS
-from acme.om.tools.attachments import AttachmentReaderInterface
+from acme.om.tools.attachments import AttachmentReaderInterface, AttachmentStoreInterface
 from acme.om.tools.tool import ToolInterface
 from acme.workers.agent_session_runner.container import RunnerContainer
 from acme.workers.agent_session_runner.runs import LoopHandlerImpl
@@ -108,6 +108,7 @@ async def serve(
     agent_kinds: tuple[AgentKind, ...] = (),
     tool_catalog: tuple[ToolInterface, ...] = (),
     attachment_reader: AttachmentReaderInterface | None = None,
+    attachment_store: AttachmentStoreInterface | None = None,
     domain_classes: tuple[str, ...] = (),
 ) -> int:
     settings = AgentSessionRunnerSettings()
@@ -118,6 +119,7 @@ async def serve(
         agent_kinds=agent_kinds,
         tool_catalog=tool_catalog,
         attachment_reader=attachment_reader,
+        attachment_store=attachment_store,
         domain_classes=domain_classes,
     )
     await container.start()
@@ -168,10 +170,11 @@ def main(
     agent_kinds: tuple[AgentKind, ...] = (),
     tool_catalog: tuple[ToolInterface, ...] = (),
     attachment_reader: AttachmentReaderInterface | None = None,
+    attachment_store: AttachmentStoreInterface | None = None,
     domain_classes: tuple[str, ...] = (),
 ) -> int:
-    """`agent_kinds`, `tool_catalog`, `attachment_reader`, and
-    `domain_classes` are the product's: a product's own entry point passes
+    """`agent_kinds`, `tool_catalog`, `attachment_reader`, `attachment_store`,
+    and `domain_classes` are the product's: a product's own entry point passes
     them, as its containers pass them to the managers."""
     parser = argparse.ArgumentParser(prog="acme-agent-session-runner")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -187,6 +190,7 @@ def main(
             agent_kinds=agent_kinds,
             tool_catalog=tool_catalog,
             attachment_reader=attachment_reader,
+            attachment_store=attachment_store,
             domain_classes=domain_classes,
         )
     )

@@ -11,8 +11,19 @@ from uuid import UUID
 
 from acme.infra.agent_workspaces import EgressMode
 from acme.infra.transports import CommandResult, SecretVia
+from acme.integrations.model_providers.files import kind_of
 from acme.om.agent_steps.types.agent_step import Actor, AgentStep, AgentStepType, Origin
-from acme.om.agent_steps.types.content import Content, TextBlock, ToolResultBlock, ToolUseBlock
+from acme.om.agent_steps.types.content import (
+    Attachment,
+    Children,
+    Content,
+    DocumentBlock,
+    ImageBlock,
+    ResultPart,
+    TextBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+)
 from acme.om.agent_steps.types.header import (
     AgentWorkspaceSnapshot,
     ControlCommand,
@@ -137,6 +148,10 @@ INPUT_HASH = "hmac-sha256:"
 """The scheme of an input's hash: keyed by its session, so once the session's
 key is revoked the hash confirms nothing about the input
 (`ToolsManagerInterface.input_hash`)."""
+
+FILE_HASH = INPUT_HASH
+"""The scheme of the hash of a file a tool answers with, in its placeholder:
+keyed by its session, as an input's is."""
 
 
 def canonical_input(call_input: Mapping[str, Any]) -> bytes:
@@ -498,11 +513,14 @@ def response(
     failure: ToolFailure | None = None,
     *,
     limit: int,
+    files: Sequence[Attachment] = (),
 ) -> AgentStep:
     """The response step to a request: a result, or a failure with its class
     and the advice the model reads with it. The text is bounded to `limit`
     characters whatever it holds, a failure's included; the class and the
-    advice are never cut."""
+    advice are never cut. `files` are the files a result carries, kept
+    already: each follows the text as an image or a document, and the step
+    holds its placeholder."""
     header = request.header
     if not isinstance(header, ToolRequestHeader):
         raise ValueError(f"step {request.id} is not a tool request")
@@ -523,12 +541,19 @@ def response(
             blocks=(
                 ToolResultBlock(
                     tool_use_id=header.tool_use_id,
-                    parts=(TextBlock(text=text),),
+                    parts=(TextBlock(text=text), *(_file_part(file) for file in files)),
                     is_error=failure is not None,
                 ),
             )
         ),
+        children=Children(attachments=tuple(files)),
     )
+
+
+def _file_part(attachment: Attachment) -> ResultPart:
+    if kind_of(attachment.media_type) == "image":
+        return ImageBlock(attachment_id=attachment.id)
+    return DocumentBlock(attachment_id=attachment.id)
 
 
 def _command_lines(result: CommandResult, streams: Sequence[tuple[str, str]]) -> str:

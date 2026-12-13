@@ -334,8 +334,15 @@ loose dictionaries.
 model's thinking, attachments, and the usage of a model call. An
 attachment sits in the step as a placeholder (id, name, media type,
 size, keyed hash), never as bytes. The bytes live in blob storage, sealed
-like the step, and are rendered into a request deterministically, within
-the model's limits, so the prompt stays stable and its cache stays warm.
+like the step, and are read for each call under the session's key. They
+are rendered into a request deterministically, within the model's
+limits: the media types its provider takes, the bytes of one file and of
+one request, the files one request carries, and the pages of one
+document. A file past them renders as its label and the reason, judged
+where the request first names it, so the call goes on, the prompt stays
+stable, and its cache stays warm. So does a file whose bytes are not of
+the type it names, and one its provider refused a request over
+([Provider Errors](#provider-errors)).
 
 ### Written Once, Referenced Everywhere
 
@@ -741,6 +748,11 @@ the status, because providers disagree on codes:
 | `billing`, `credential` | Never waits in process: parks at once, naming the unlock and who must fix the key or the account, and tries again after a wait, so a fix made at the provider wakes it |
 | `invalid_request`, `permanent` | Ends the loop `errored`, with the evidence |
 
+A request that carries files and is refused as `invalid_request` or
+`context_overflow` marks each of its files refused instead, and is made
+once more without them. A file the provider cannot read then fails one
+request, never every run of its session.
+
 Retries follow the guideline's [Direction of Calls][g-calls], never
 sooner than the provider's retry-after. A provider SDK keeps its own
 retries minimal, because the engine owns the policy and cannot see what
@@ -769,7 +781,7 @@ Tools are where the engine touches the world.
 |---|---|
 | name, description | What the model sees. Descriptions are prompts and are versioned with the kind. |
 | input schema | Typed; refuses unknown fields |
-| output type | Typed, and rendered to the model within a size bound ([Large Results and Retrieval](#large-results-and-retrieval)) |
+| output type | Typed, and rendered to the model within a size bound ([Large Results and Retrieval](#large-results-and-retrieval)). It may carry files: each is kept as an attachment of its response, and the model reads it beside the text, within the model's limits |
 | timeout | The tool's own ceiling |
 | authorization class | The kind of power it exercises; what policy keys on ([Authorization Classes](#authorization-classes)) |
 | effect | `read_only`; `idempotent`, safe to repeat natively or under the idempotency key; or `unsafe`, where a repeat may duplicate a side effect |
@@ -1639,7 +1651,12 @@ stream or a crash after the call was sent is usually billed.
 - "Highest rate" includes a cache write when the request writes cache
   and a long-context tier when the prompt can cross it; the tier raises
   output rates too. The prompt's size is the provider's count or a
-  proven upper bound, never a local estimate.
+  proven upper bound, never a local estimate. A file counts at the most
+  its provider bills for it, never its bytes as tokens: an image at the
+  provider's ceiling for one image, a text at its bytes. A call that
+  carries a PDF is held at the model's whole window: no provider names a
+  ceiling for a page's text, and a call past the window is refused
+  unbilled.
 - Adapters normalize usage into disjoint classes: providers differ on
   whether cached and reasoning tokens are subsets of their other counts.
   Thinking is never counted from visible text, since a provider may bill

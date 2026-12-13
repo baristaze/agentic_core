@@ -17,7 +17,8 @@ of a session with no workspace to `privacy`.
 **Principle.** Every tool declares a name and a description, which are
 what the model sees and are versioned with the kind, since descriptions
 are prompts; a typed input schema that refuses unknown fields; a typed
-output, rendered to the model within a size bound; its own timeout; its
+output, rendered to the model within a size bound, which may carry files
+the model reads beside its text; its own timeout; its
 authorization class; its effect; whether it is interruptible; its mode,
 `sync` or `job`; and whether its calls reach the session's workspace,
 which a tool that says nothing does. A preflight is optional: it refuses

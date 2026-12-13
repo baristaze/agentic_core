@@ -16,6 +16,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from acme.integrations.model_providers.calls import (
+    ModelCall,
     ModelReply,
     TextDelta,
     ThinkingDelta,
@@ -23,7 +24,8 @@ from acme.integrations.model_providers.calls import (
     ToolUseDelta,
 )
 from acme.integrations.model_providers.calls import StreamPart as ProviderPart
-from acme.integrations.model_providers.types import StopReason
+from acme.integrations.model_providers.failures import ModelCallFailed
+from acme.integrations.model_providers.types import ErrorKind, StopReason
 from acme.om.agent_sessions.rules import held_private
 from acme.om.agent_sessions.types.agent_session import AgentSession
 from acme.om.agent_steps.rules import arrives, completes
@@ -711,9 +713,18 @@ def response_step(
     )
 
 
-def abandoned_step(agent_step_id: UUID, at: datetime, request: AgentStep) -> AgentStep:
+def abandoned_step(
+    agent_step_id: UUID,
+    at: datetime,
+    request: AgentStep,
+    *,
+    refused: tuple[UUID, ...] = (),
+    refusal: ErrorKind | None = None,
+) -> AgentStep:
     """The close of a request that never got its response: its call failed
-    before the provider answered, or a run that made it was lost."""
+    before the provider answered, or a run that made it was lost. A call its
+    provider refused over the files it carried marks them, by `refused`,
+    with that refusal."""
     return AgentStep(
         id=agent_step_id,
         created_at=at,
@@ -723,8 +734,23 @@ def abandoned_step(agent_step_id: UUID, at: datetime, request: AgentStep) -> Age
         actor=Actor.ENGINE,
         origin=Origin.ENGINE,
         responds_to=request.id,
-        header=ModelResponseHeader(abandoned=True),
+        header=ModelResponseHeader(abandoned=True, refused_files=refused, refusal=refusal),
     )
+
+
+FILE_REFUSALS = frozenset({ErrorKind.INVALID_REQUEST, ErrorKind.CONTEXT_OVERFLOW})
+"""The refusals of a whole call that its files may cause: a file its
+provider cannot read, or files that carry it past the model's window."""
+
+
+def refused_files(failed: ModelCallFailed, call: ModelCall) -> tuple[UUID, ...]:
+    """The files a failed call marks refused: every file it carried, when
+    its provider refused it whole, before anything streamed, as an invalid
+    request or as past its window; none otherwise. Once they are marked, no
+    request carries them, so one file never ends every run of a session."""
+    if failed.partial is not None or failed.kind not in FILE_REFUSALS:
+        return ()
+    return tuple(file.attachment_id for file in call.files)
 
 
 def notice_step(
