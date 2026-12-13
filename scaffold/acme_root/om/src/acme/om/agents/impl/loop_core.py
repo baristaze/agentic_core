@@ -99,7 +99,15 @@ class LoopOptions(OmBase):
     # it, earns the model a notice to change its approach.
     repeats_noticed: int = Field(default=3, ge=1)
     # How long a loop no host can give its workspace waits, parked on the
-    # resource, before it asks again.
+    # resource, before it asks again: the first wait after its first
+    # refusal, grown by the growth with each refusal in a row, up to the
+    # cap, `agent_workspace_wait`. A workspace is often seconds away, a
+    # base built on first use or a host still starting, so the first ask
+    # comes soon; a provider that stays full is asked once a minute after
+    # five shorter waits. A refusal that says how long the provider expects
+    # is asked again then, within the same bounds.
+    agent_workspace_first_wait: timedelta = Field(default=timedelta(seconds=2), gt=timedelta(0))
+    agent_workspace_growth: float = Field(default=2.0, ge=1)
     agent_workspace_wait: timedelta = timedelta(minutes=1)
 
 
