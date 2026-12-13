@@ -168,8 +168,11 @@ refused.
 **Violation.** Attachment bytes inline in a step's content; a blob
 stored unsealed beside a sealed step, or bound to no session, so a copy
 under another session opens; a root given no store that keeps no file,
-so a tool's file never reaches its model; a render that fetches or resizes
-an attachment differently on each call, so the same steps render
+so a tool's file never reaches its model; a process that builds a root
+and cannot take the product's store, so a file one process keeps is not
+the one another reads, or the session's purge never reaches it; a
+render that fetches or resizes an attachment differently on each call,
+so the same steps render
 different bytes; a file past the model's limits, or whose bytes are not
 of its type, sent anyway, so the provider refuses the whole call; a file
 the provider refused a request over sent again, so it ends every run of

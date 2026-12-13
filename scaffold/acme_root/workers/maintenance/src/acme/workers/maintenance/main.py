@@ -23,6 +23,7 @@ from acme.om.agent_sessions.kinds import AgentSessionWorkKind
 from acme.om.context import RequestContext
 from acme.om.orchestrations.types.orchestration import OrchestrationKind
 from acme.om.root import KINDS, ORCHESTRATION_KINDS
+from acme.om.tools.attachments import AttachmentStoreInterface
 from acme.om.work.types.work_item import WorkKind
 from acme.workers.maintenance.accounts import DeleteAccountHandlerImpl, DeleteOrgHandlerImpl
 from acme.workers.maintenance.agent_sessions import (
@@ -242,10 +243,12 @@ def boot(settings: MaintenanceSettings) -> None:
     )
 
 
-async def serve(lane: str | None) -> int:
+async def serve(
+    lane: str | None, *, attachment_store: AttachmentStoreInterface | None = None
+) -> int:
     settings = MaintenanceSettings()
     boot(settings)
-    container = WorkerContainer.build(settings)
+    container = WorkerContainer.build(settings, attachment_store=attachment_store)
     await container.start()
     loop = build_loop(container, lane)
     consumer = build_consumer(container)
@@ -301,7 +304,13 @@ def health(settings: MaintenanceSettings) -> int:
     return 1
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None, *, attachment_store: AttachmentStoreInterface | None = None
+) -> int:
+    """`attachment_store` is the product's, the one its session runner and
+    its API are given: a product's own entry point passes it, and a
+    session's purge takes the session's files through it. None wires the
+    engine's."""
     parser = argparse.ArgumentParser(prog="acme-maintenance")
     sub = parser.add_subparsers(dest="command", required=True)
     p_serve = sub.add_parser("serve", help="run the worker loop")
@@ -310,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "health":
         return health(MaintenanceSettings())
-    return asyncio.run(serve(args.lane))
+    return asyncio.run(serve(args.lane, attachment_store=attachment_store))
 
 
 if __name__ == "__main__":

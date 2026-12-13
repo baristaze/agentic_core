@@ -109,7 +109,9 @@ thing [Acme is made of](../../../../README.md).
   tenant's bucket, or held sealed in the runtime's memory for a session
   that keeps no content at rest. A product keeps a person's file through
   the same store, then makes the step that names it. A root given a store
-  of its own wires that one instead (ADR 1051).
+  of its own wires that one instead, and the product gives the same one
+  to every process: the session runner, the API, and the maintenance
+  worker, whose purge of a session takes its files (ADR 1051).
 - **Read an attachment** a range of lines or pages at a time, at most a
   bounded amount a call. A line or page longer than one read is read on
   from the offset the read before stopped at. How a file turns into text

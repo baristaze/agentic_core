@@ -43,8 +43,12 @@ store a root is given implements `purge` too.
 
 **The root wires the engine's store unless it is given one.**
 `AgentRootOptions.attachment_store` None wires it, and the managers'
-`attachment_store` is the store wired. An adopter keeps a person's file
-through that store, then makes the step that names it. A person's upload
+`attachment_store` is the store wired. Every process that builds a root
+takes the store at its entry point: the session runner, the API, and the
+maintenance worker. An adopter gives each the same one, so a person's
+file the API keeps is the one the runner reads, and the session's purge,
+which the maintenance worker runs, takes it. An adopter keeps a person's
+file through that store, then makes the step that names it. A person's upload
 in the `media` namespace is not that file: it sits in the clear, outside
 the session's key and its purge, so the adopter keeps its bytes through
 the store, sealed for the session. The null store stays, for a root
