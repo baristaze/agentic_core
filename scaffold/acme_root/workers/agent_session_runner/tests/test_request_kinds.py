@@ -77,7 +77,7 @@ async def test_recovery_and_the_sweep_leave_a_request_kinds_session_alone(
     question = Question(id=new_id(), agent_session_id=agent_session_id, text="Why?", start=start)
     await api.managers.agents.ask(owner, question)
     twin = providers.get(ProviderName.ANTHROPIC)
-    twin.add(reply(use("slow", q="object 7")))  # pyright: ignore[reportAttributeAccessIssue]
+    twin.add(reply(use("slow", q="object 7")))  # ty: ignore[missing-attribute]
 
     # The request runs the loop, and dies while its call is in flight.
     request = asyncio.create_task(api.managers.loop.run(owner, agent_session_id))
@@ -89,8 +89,8 @@ async def test_recovery_and_the_sweep_leave_a_request_kinds_session_alone(
 
     runner = build_runner(api)
     maintenance = build_loop(WorkerContainer.for_tests(storage, infra))
-    await runner._recover_once()  # pyright: ignore[reportPrivateUsage]
-    await maintenance._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await runner._recover_once()
+    await maintenance._sweep_once()
     running = asyncio.create_task(runner.run())
     await asyncio.sleep(0.2)
     runner.stop()
@@ -98,7 +98,7 @@ async def test_recovery_and_the_sweep_leave_a_request_kinds_session_alone(
 
     work = storage.get_work_storage()
     assert isinstance(work, WorkStorageMemoryImpl)
-    items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+    items = [item for _, item in work._items.values()]
     assert [i for i in items if i.target_id == agent_session_id] == [], "no work item"
     assert await steps_of(api, owner, agent_session_id) == before, "no step is written"
     session = await api.managers.agent_sessions.get_agent_session(owner, agent_session_id)
@@ -107,7 +107,7 @@ async def test_recovery_and_the_sweep_leave_a_request_kinds_session_alone(
     # The next question takes the open loop up: the lost call runs again,
     # under its key, and the loop ends.
     slow.release.set()
-    twin.add(reply(said("It dropped twice.")))  # pyright: ignore[reportAttributeAccessIssue]
+    twin.add(reply(said("It dropped twice.")))  # ty: ignore[missing-attribute]
     nxt = Question(id=new_id(), agent_session_id=agent_session_id, text="And?")
     await api.managers.agents.ask(owner, nxt)
     run = await api.managers.loop.run(owner, agent_session_id)
@@ -159,7 +159,7 @@ async def test_a_loop_item_for_a_request_kinds_session_is_completed_unrun(
     assert isinstance(work, WorkStorageMemoryImpl)
 
     def status() -> WorkStatus:
-        return work._items[item.id][1].status  # pyright: ignore[reportPrivateUsage]
+        return work._items[item.id][1].status
 
     runner = build_runner(api)
     running = asyncio.create_task(runner.run())
@@ -175,7 +175,7 @@ async def test_a_loop_item_for_a_request_kinds_session_is_completed_unrun(
     assert status() is WorkStatus.DONE, "the claim completes the item"
     assert await steps_of(api, owner, agent_session_id) == before, "no step is written"
     twin = providers.get(ProviderName.ANTHROPIC)
-    assert twin.calls == [], "no model is called"  # pyright: ignore[reportAttributeAccessIssue]
+    assert twin.calls == [], "no model is called"  # ty: ignore[missing-attribute]
 
 
 async def steps_of(

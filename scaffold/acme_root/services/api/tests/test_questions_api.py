@@ -120,7 +120,7 @@ class Case:
         """The kinds of every work item the queue holds for the session."""
         work = self.container.storage.get_work_storage()
         assert isinstance(work, WorkStorageMemoryImpl)
-        items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+        items = [item for _, item in work._items.values()]
         return [str(i.kind) for i in items if str(i.target_id) == agent_session_id]
 
     async def ctx(self) -> TenantContext:

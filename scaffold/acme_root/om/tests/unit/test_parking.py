@@ -73,7 +73,7 @@ class Engine:
         suite claims them, under the person who asked."""
         work = self.storage.get_work_storage()
         assert isinstance(work, WorkStorageMemoryImpl)
-        items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+        items = [item for _, item in work._items.values()]
         return [item for item in items if item.kind == kind]
 
 

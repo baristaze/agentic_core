@@ -633,7 +633,7 @@ async def test_a_deleted_tenants_usage_records_stay_and_never_keep_it_from_being
     loop = build_loop(container)
 
     for _ in range(3):
-        await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await loop._sweep_once()
     marked = await container.storage.get_tenancy_storage().read_org(org_id)
     assert marked is not None and marked.purged_at is not None, "its records left nothing to purge"
     assert await ledger.read_usage_records(org_id, agent_session_id, None, 10) == records
@@ -722,7 +722,7 @@ async def test_a_deleted_tenants_history_goes_and_it_is_marked_purged_only_after
 
     monkeypatch.setattr(history, "purge_tenant", unreachable)
     for _ in range(3):
-        await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await loop._sweep_once()
     assert await sessions.read_agent_sessions(org_id, None, None, 10) == []
     assert len(await history.read_agent_steps(org_id, session.id, 0, 10)) == 2
     kept = await tenancy.read_org(org_id)
@@ -731,12 +731,12 @@ async def test_a_deleted_tenants_history_goes_and_it_is_marked_purged_only_after
     assert kept is not None and kept.purged_at is None, "its history remains"
 
     monkeypatch.undo()
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
     assert await history.read_agent_steps(org_id, session.id, 0, 10) == []
     assert await history.read_cursor(org_id, session.id) == AgentStepCursor()
     taken = await tenancy.read_org(org_id)
     assert taken is not None and taken.purged_at is None, "the pass that took the last of it"
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
     marked = await tenancy.read_org(org_id)
     assert marked is not None and marked.purged_at is not None, "nothing was left"
 
@@ -805,7 +805,7 @@ async def test_a_deleted_tenants_workspaces_go_with_its_sessions_before_it_is_ma
 
     monkeypatch.setattr(workspaces, "purge", refused)
     for _ in range(2):
-        await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await loop._sweep_once()
     assert await storage.read_agent_session(org_id, purged.id) is None
     assert not await holds(container, purged_at), "every other session goes"
     assert await storage.read_agent_session(org_id, stuck.id) is not None, "its row stays"
@@ -814,10 +814,10 @@ async def test_a_deleted_tenants_workspaces_go_with_its_sessions_before_it_is_ma
     assert held is not None and held.purged_at is None, "a workspace remains"
 
     monkeypatch.undo()
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
     assert await storage.read_agent_session(org_id, stuck.id) is None
     assert not await holds(container, stuck_at), "the next pass takes it"
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
     marked = await tenancy.read_org(org_id)
     assert marked is not None and marked.purged_at is not None, "nothing was left"
     assert await storage.read_agent_session(living, kept.id) == kept
@@ -842,7 +842,7 @@ async def test_the_sweep_purges_a_session_deleted_past_its_retention_and_no_othe
         if deleted_at is not None:
             marked = session.model_copy(update={"deleted_at": deleted_at, "version": 2})
             await sessions.write_agent_session(org_id, marked, 1, ())
-    await build_loop(container)._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await build_loop(container)._sweep_once()
     assert await sessions.read_agent_session(org_id, old.id) is None
     assert await history.read_agent_steps(org_id, old.id, 0, 10) == []
     for session in (recent, live):
@@ -881,7 +881,7 @@ async def test_a_deleted_tenants_session_keys_go_with_it_and_never_hold_its_mark
         )
     loop = build_loop(container)
     for _ in range(3):
-        await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await loop._sweep_once()
     assert await privacy.purge_tenant(org_id, 100) == 0, "nothing of it is left"
     for agent_session_id in sessions:
         assert (await privacy.read_keys(org_id, agent_session_id)).keys == ()
@@ -928,7 +928,7 @@ async def test_a_deleted_tenants_budgets_go_and_it_is_marked_purged_while_its_le
     tenancy = container.storage.get_tenancy_storage()
 
     for _ in range(3):
-        await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await loop._sweep_once()
     assert await budgets.read_spend_budgets(org_id, None, 10) == []
     assert await ledger.count_tenant(org_id, 10) == 2, "the hold and its tally stay"
     marked = await tenancy.read_org(org_id)

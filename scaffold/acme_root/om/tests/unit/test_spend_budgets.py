@@ -693,7 +693,7 @@ def test_a_call_open_holds_refuse_tries_again_soon_and_never_after_the_reset() -
 def queued(storage: StorageMemoryImpl) -> list[WorkItem]:
     work = storage.get_work_storage()
     assert isinstance(work, WorkStorageMemoryImpl)
-    return [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+    return [item for _, item in work._items.values()]
 
 
 async def test_a_raise_asks_to_wake_the_sessions_parked_on_a_budget(tmp_path: Path) -> None:

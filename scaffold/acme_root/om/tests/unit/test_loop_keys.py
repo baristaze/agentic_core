@@ -276,7 +276,7 @@ async def test_a_park_on_a_key_or_an_account_says_who_acts_and_wakes_once_it_is_
     assert isinstance(work, WorkStorageMemoryImpl)
     wakes = [
         item
-        for _, item in work._items.values()  # pyright: ignore[reportPrivateUsage]
+        for _, item in work._items.values()
         if item.kind == AgentSessionWorkKind.WAKE_AGENT_SESSION
         and item.target_id == agent_session_id
     ]

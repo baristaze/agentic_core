@@ -115,7 +115,7 @@ async def test_a_deleted_tenants_sessions_steps_and_cursors_go_before_it_is_mark
     org_id = await deleted_org(container)
     tenancy = container.storage.get_tenancy_storage()
     loop = build_loop(container)
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
 
     sessions = container.storage.get_agent_session_storage()
     history = container.storage.get_agent_step_storage()
@@ -123,7 +123,7 @@ async def test_a_deleted_tenants_sessions_steps_and_cursors_go_before_it_is_mark
     before = await tenancy.read_org(org_id)
     assert before is not None and before.purged_at is None
 
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
     assert await sessions.read_agent_sessions(org_id, None, None, 10) == []
     for session in made:
         assert await sessions.read_agent_session(org_id, session.id) is None
@@ -132,7 +132,7 @@ async def test_a_deleted_tenants_sessions_steps_and_cursors_go_before_it_is_mark
     taken = await tenancy.read_org(org_id)
     assert taken is not None and taken.purged_at is None, "its history was there to delete"
 
-    await loop._sweep_once()  # pyright: ignore[reportPrivateUsage]
+    await loop._sweep_once()
     marked = await tenancy.read_org(org_id)
     assert marked is not None and marked.purged_at is not None, "nothing was left"
 
@@ -187,7 +187,7 @@ async def test_a_sweep_that_meets_another_workers_purge_waits_and_marks_only_onc
     )
     tenancy = second.storage.get_tenancy_storage()
     try:
-        await build_loop(second)._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await build_loop(second)._sweep_once()
         made = await with_history(second, org_id, sessions=3, steps=0)
         assert first.purge is not None
         async with first.purge[DatabaseRole.CORE]() as in_flight:
@@ -199,7 +199,7 @@ async def test_a_sweep_that_meets_another_workers_purge_waits_and_marks_only_onc
                     AgentSessions.org_id == org_id, AgentSessions.id.in_(batch)
                 )
             )
-            sweep = asyncio.create_task(build_loop(second)._sweep_once())  # pyright: ignore[reportPrivateUsage]
+            sweep = asyncio.create_task(build_loop(second)._sweep_once())
             await asyncio.sleep(0.5)
             assert not sweep.done(), "the pass did not meet the purge in flight"
             await in_flight.commit()
@@ -207,7 +207,7 @@ async def test_a_sweep_that_meets_another_workers_purge_waits_and_marks_only_onc
         assert await left_of(second, org_id, made) == 0
         met = await tenancy.read_org(org_id)
         assert met is not None and met.purged_at is None, "the last session was its to delete"
-        await build_loop(second)._sweep_once()  # pyright: ignore[reportPrivateUsage]
+        await build_loop(second)._sweep_once()
         marked = await tenancy.read_org(org_id)
         assert marked is not None and marked.purged_at is not None, "nothing was left"
     finally:

@@ -177,7 +177,7 @@ async def test_a_job_park_and_its_completion_round_trip_through_postgres(
     assert done.outcome is LoopOutcome.SUCCEEDED
     steps = await loop.history(agent_session_id)
     answer = next(s for s in steps if s.responds_to == request.id)
-    assert answer.as_tool_response().parts[0].text == "3 targets built"  # type: ignore[union-attr]
+    assert answer.as_tool_response().parts[0].text == "3 targets built"  # ty: ignore[missing-union-attribute]
 
 
 async def test_a_childs_report_wakes_its_parent_over_postgres_whole_or_by_its_handle(

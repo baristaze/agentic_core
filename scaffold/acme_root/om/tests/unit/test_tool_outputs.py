@@ -198,7 +198,7 @@ async def test_a_purge_whose_object_went_already_still_takes_the_record(roots: R
 
 
 async def test_a_deleted_tenants_tool_outputs_go_a_batch_a_pass(roots: Roots) -> None:
-    members = Members()  # pyright: ignore[reportAbstractUsage] (a partial double)
+    members = Members()  # ty: ignore[abstract-class-instantiation] (a partial double)
     managers = roots.managers
     keys = AgentSessionKeysImpl(roots.storage.get_privacy_storage(), roots.infra.get_keys())
     windows = WindowsManagerImpl(

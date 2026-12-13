@@ -95,7 +95,7 @@ def vm(
 
 
 def over_twin(tmp_path: Path, **vms: object) -> tuple[AgentWorkspaceVmImpl, VmsTwinImpl]:
-    twin = VmsTwinImpl(tmp_path / "vms", **vms)  # type: ignore[arg-type]
+    twin = VmsTwinImpl(tmp_path / "vms", **vms)  # ty: ignore[invalid-argument-type]
     return AgentWorkspaceVmImpl(twin, "twin-image", PREFIX, TIMEOUT), twin
 
 
@@ -480,7 +480,7 @@ class FakeLima:
 
 def lima(fake: FakeLima, hypervisor_says: str | None = None) -> VmsLimaImpl:
     vms = VmsLimaImpl(TIMEOUT, TIMEOUT, encrypted=True, probe_hypervisor=lambda: hypervisor_says)
-    vms._limactl = fake  # type: ignore[method-assign]
+    vms._limactl = fake
     return vms
 
 
@@ -526,7 +526,7 @@ async def test_lima_names_fit_its_socket_path_or_its_probe_refuses_before_any_co
         if refused is None:
             workspace = await provider.prepare(new_id(), new_id(), vm())
             fake.instances = [{"name": workspace.location, "status": "Running", "dir": ""}]
-            unused = provider._unused  # pyright: ignore[reportPrivateUsage]
+            unused = provider._unused
             named = [workspace.location, *[await unused(workspace.id) for _ in range(20)]]
             for name in named:
                 assert len(str(home / name / SOCKET)) < 104, (depth, name)
@@ -587,7 +587,7 @@ async def test_a_lima_launch_that_fails_part_way_leaves_no_machine() -> None:
         return await fake(*args, bound=bound, stdin=stdin)
 
     vms = lima(fake)
-    vms._limactl = fails_at_start  # type: ignore[method-assign]
+    vms._limactl = fails_at_start
     with pytest.raises(Exception, match="boot failed"):
         await vms.launch("acme-test-m", VmSpec(image="template:x", egress_open=True))
     assert ("--tty=false", "delete", "--force", "acme-test-m") in fake.calls

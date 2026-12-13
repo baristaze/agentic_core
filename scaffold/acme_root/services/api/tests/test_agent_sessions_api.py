@@ -67,7 +67,7 @@ async def start(client: httpx.AsyncClient, headers: dict[str, str]) -> dict[str,
 def runs_of(container: AppContainer, agent_session_id: str) -> int:
     work = container.storage.get_work_storage()
     assert isinstance(work, WorkStorageMemoryImpl)
-    items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+    items = [item for _, item in work._items.values()]
     return len(
         [
             i

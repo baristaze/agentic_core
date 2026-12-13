@@ -114,7 +114,7 @@ def ending(end: RunEnd) -> Callable[[UUID], LoopRun]:
 
 def handler_over(container: RunnerContainer, answer: Callable[[UUID], LoopRun]) -> LoopHandlerImpl:
     return LoopHandlerImpl(
-        Answering(answer),  # pyright: ignore[reportAbstractUsage]
+        Answering(answer),  # ty: ignore[abstract-class-instantiation]
         container.managers.agent_sessions,
         container.kinds,
     )
@@ -197,7 +197,7 @@ async def test_a_runner_that_lacks_the_kind_leaves_the_loop_to_a_retry(tmp_path:
     assert isinstance(work, WorkStorageMemoryImpl)
 
     def loop_items() -> list[WorkItem]:
-        items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+        items = [item for _, item in work._items.values()]
         return [i for i in items if i.kind == AgentSessionWorkKind.LOOP]
 
     runner = build_runner(lacking)
@@ -227,7 +227,7 @@ def test_every_kind_is_claimed_by_one_worker_and_asked_for_as_widely_as_it_runs(
     worker = WorkerContainer.for_tests(StorageMemoryImpl(), InfraLocalImpl(tmp_path / "worker"))
     maintenance = set(build_loop(worker).kinds)
     runner = runner_over(tmp_path)
-    handlers = build_runner(runner)._handlers  # pyright: ignore[reportPrivateUsage]
+    handlers = build_runner(runner)._handlers
     assert set(handlers) == {AgentSessionWorkKind.LOOP} and not maintenance & set(handlers)
     assert maintenance | set(handlers) == {kind.name for kind in KINDS}
     loop_kind = KINDS.get(AgentSessionWorkKind.LOOP)
@@ -370,7 +370,7 @@ async def test_the_runner_claims_a_woken_sessions_loop_and_runs_it_to_its_end(
 ) -> None:
     container, owner = await signed_in(tmp_path)
     twin = container.integrations.get_model_providers().get(ProviderName.ANTHROPIC)
-    twin.add(answers("It drops it when its payment confirms late."))  # pyright: ignore[reportAttributeAccessIssue]
+    twin.add(answers("It drops it when its payment confirms late."))  # ty: ignore[missing-attribute]
     managers = container.managers
     session = await managers.agents.start_agent_session(
         owner, Start(id=new_id(), kind="assistant", title="the dropped object")
@@ -393,7 +393,7 @@ async def test_the_runner_claims_a_woken_sessions_loop_and_runs_it_to_its_end(
         AgentStepType.MODEL_RESPONSE,
         AgentStepType.LOOP_ENDED,
     ]
-    assert page.items[-1].header.outcome is LoopOutcome.SUCCEEDED  # pyright: ignore[reportAttributeAccessIssue]
+    assert page.items[-1].header.outcome is LoopOutcome.SUCCEEDED  # ty: ignore[missing-union-attribute]
 
 
 class Nothing(ToolInput):
@@ -476,7 +476,7 @@ async def test_a_call_made_on_what_a_key_said_runs_no_higher_than_the_key(
     program = await managers.tenancy.authenticate(rctx, issued.key)
     twin = container.integrations.get_model_providers().get(ProviderName.ANTHROPIC)
     asks = ToolUseBlock(id=f"use_{new_id().hex[:12]}", name="whoami", input={})
-    twin.add(  # pyright: ignore[reportAttributeAccessIssue]
+    twin.add(  # ty: ignore[missing-attribute]
         ModelReply(
             blocks=(TextBlock(text="Checking."), asks),
             stop_reason=StopReason.TOOL_USE,
@@ -484,7 +484,7 @@ async def test_a_call_made_on_what_a_key_said_runs_no_higher_than_the_key(
             model=SONNET,
         )
     )
-    twin.add(answers("Done."))  # pyright: ignore[reportAttributeAccessIssue]
+    twin.add(answers("Done."))  # ty: ignore[missing-attribute]
     session = await managers.agents.start_agent_session(
         program, Start(id=new_id(), kind="assistant", title="who acts")
     )
@@ -554,7 +554,7 @@ class Driven:
             name="read_attachment",
             input={"attachment_id": str(self.file.id), "unit": "lines", "first": 2, "last": 2},
         )
-        twin.add(  # pyright: ignore[reportAttributeAccessIssue]
+        twin.add(  # ty: ignore[missing-attribute]
             ModelReply(
                 blocks=(TextBlock(text="Reading."), reads),
                 stop_reason=StopReason.TOOL_USE,
@@ -562,7 +562,7 @@ class Driven:
                 model=SONNET,
             )
         )
-        twin.add(answers("The total is 12."))  # pyright: ignore[reportAttributeAccessIssue]
+        twin.add(answers("The total is 12."))  # ty: ignore[missing-attribute]
         session = await managers.agents.start_agent_session(
             owner, Start(id=new_id(), kind="assistant", title="the weekly report")
         )

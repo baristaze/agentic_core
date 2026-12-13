@@ -360,7 +360,7 @@ async def test_an_early_prepare_no_call_took_goes_before_the_end_lets_the_next_r
         if not booting.is_set():
             booting.set()
             await boot.wait()
-        return await prepare(*args, **kwargs)  # type: ignore[arg-type]
+        return await prepare(*args, **kwargs)  # ty: ignore[invalid-argument-type]
 
     async def releasing(workspace: AgentWorkspace) -> None:
         history = await loop.history(agent_session_id)

@@ -259,7 +259,7 @@ def an_engine(
         managers.agent_steps,
         managers.tenancy,
         models,
-        Payer(),  # pyright: ignore[reportAbstractUsage] (a partial double)
+        Payer(),  # ty: ignore[abstract-class-instantiation] (a partial double)
         CallCredentialsPlatformImpl(providers),
         infra.get_buckets(),
         gate,

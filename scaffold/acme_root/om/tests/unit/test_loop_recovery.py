@@ -300,8 +300,8 @@ async def test_a_cancel_answers_a_call_a_lost_run_may_have_started_as_unknown(
 
     assert run.outcome is LoopOutcome.CANCELLED
     answer = of_type(await loop.history(agent_session_id), AgentStepType.TOOL_RESPONSE)[-1]
-    assert "unknown" in answer.as_tool_response().parts[0].text  # type: ignore[union-attr]
-    assert "before it ran" not in answer.as_tool_response().parts[0].text  # type: ignore[union-attr]
+    assert "unknown" in answer.as_tool_response().parts[0].text  # ty: ignore[missing-union-attribute]
+    assert "before it ran" not in answer.as_tool_response().parts[0].text  # ty: ignore[missing-union-attribute]
 
 
 async def test_a_call_a_lost_run_may_have_started_is_settled_past_the_trees_deadline(

@@ -44,7 +44,7 @@ KINDS = [
 async def drain(container: WorkerContainer) -> list[WorkItem]:
     """Claims every available wake and runs it with the worker's own
     handlers, settling it as the loop does."""
-    handlers = build_loop(container)._handlers  # pyright: ignore[reportPrivateUsage]
+    handlers = build_loop(container)._handlers
     ran: list[WorkItem] = []
     while True:
         claimed = await container.managers.work.claim(request(), "default", KINDS, "test", LEASE)

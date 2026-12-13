@@ -340,7 +340,7 @@ def logged(*, json_logs: bool) -> Iterator[io.StringIO]:
     written = io.StringIO()
     for handler in root.handlers:
         assert isinstance(handler, logging.StreamHandler)
-        handler.setStream(written)  # pyright: ignore[reportUnknownMemberType]
+        handler.setStream(written)
     try:
         yield written
     finally:

@@ -199,7 +199,7 @@ class FakeSession:
 
 async def kms(stub: Any, key_id: str = "alias/sessions-{org_id}") -> KeyServiceKmsImpl:
     impl = KeyServiceKmsImpl(
-        FakeSession(stub),  # type: ignore[arg-type]
+        FakeSession(stub),  # ty: ignore[invalid-argument-type]
         region="us-east-1",
         key_id=key_id,
         timeout=timedelta(seconds=1),
