@@ -5,28 +5,37 @@ included, stay on its GitHub release. Releases are tagged
 `vMAJOR.MINOR.PATCH`; see `CONTRIBUTING.md` for what bumps which
 number.
 
-## 0.32.0 (2026-12-12)
+## 0.33.0 (2026-12-13)
 
-A budget's scope may be one agent kind's sessions in a tenant, and the
-gate charges every call to its session's kind. Minor: the spec's
-Budgets section gains a scope, and lens BND-01 holds that every call
-is charged to it.
+A model call carries the bytes of the files its window names, within
+its provider's limits, and a tool's output may carry files. Minor: the
+spec's Content and Children, What a Step Carries, and The Tool Contract
+say what a call carries, and lenses STP-06 and BND-03 hold it.
 
-To move, a platform that edits the gate's `scopes_of` takes its new
-signature: it takes the session, and reads the kind off it.
+To move, a layer that keeps attachments wires its store into the root
+and the session runner (`attachment_store`, an
+`AttachmentStoreInterface`). With none, the null store reads and keeps
+no file, and a call shows each file as its label with the reason.
 
 ### Added
 
-- A scope kind, `agent_kind`, keyed by the tenant and the kind's name
-  (`spend_budgets.rules.agent_kind_scope`). The gate charges each call
-  of a session, compaction, side roles, and a job that spends included,
-  to its kind's scope beside the ones it charged before. A new version
-  of a kind spends from the same budget. ADR 1049 (#159).
+- Each call carries the bytes of the files its window names, read from
+  the attachment store for the call's own session. A file past its
+  provider's limits (the count, the size, the media types, a PDF's
+  pages, bytes that are not of the type they name) is rendered as its
+  label with the reason, and the call goes on. ADR 1050 (#161).
+- A tool's output may carry files (`WithFiles`, `ToolFile`). Each is
+  kept as an attachment of its response step, within the same bounds,
+  and the next call carries it in the tool's result beside its text
+  (#161).
+- A call its provider refuses over the files it carried, as an invalid
+  request or past its window, marks each of them with the refusal and is
+  made once more; later calls never send them (#161).
+- Every provider has a row of file limits (`model_providers/files.py`),
+  and the provider-adapter skill names the file (#161).
 
 ### Changed
 
-- `scopes_of` takes the session in place of its parts (#159).
-- A scope's key has a bound of its own, `MAX_SCOPE_KEY`, which a
-  kind's key, the tenant's id and the kind's name, fits (#159).
-- Lens BND-01 asks that every call is charged to its kind's scope, and
-  that the key names the tenant; ADR 1040 names the scope (#159).
+- The gate holds a call's files at the most their provider bills: an
+  image at its provider's ceiling for one image, a text file at its
+  bytes, and a call that carries a PDF at its model's window (#161).
