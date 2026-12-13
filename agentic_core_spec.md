@@ -334,8 +334,12 @@ loose dictionaries.
 model's thinking, attachments, and the usage of a model call. An
 attachment sits in the step as a placeholder (id, name, media type,
 size, keyed hash), never as bytes. The bytes live in blob storage, sealed
-like the step, and are rendered into a request deterministically, within
-the model's limits, so the prompt stays stable and its cache stays warm.
+like the step, and are read for each call under the session's key. They
+are rendered into a request deterministically, within the model's
+limits: the media types its provider takes, the bytes of one file and of
+one request, and the files one request carries. A file past them renders
+as its label and the reason, judged where the request first names it, so
+the call goes on, the prompt stays stable, and its cache stays warm.
 
 ### Written Once, Referenced Everywhere
 
@@ -769,7 +773,7 @@ Tools are where the engine touches the world.
 |---|---|
 | name, description | What the model sees. Descriptions are prompts and are versioned with the kind. |
 | input schema | Typed; refuses unknown fields |
-| output type | Typed, and rendered to the model within a size bound ([Large Results and Retrieval](#large-results-and-retrieval)) |
+| output type | Typed, and rendered to the model within a size bound ([Large Results and Retrieval](#large-results-and-retrieval)). It may carry files: each is kept as an attachment of its response, and the model reads it beside the text, within the model's limits |
 | timeout | The tool's own ceiling |
 | authorization class | The kind of power it exercises; what policy keys on ([Authorization Classes](#authorization-classes)) |
 | effect | `read_only`; `idempotent`, safe to repeat natively or under the idempotency key; or `unsafe`, where a repeat may duplicate a side effect |

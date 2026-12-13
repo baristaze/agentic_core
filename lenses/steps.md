@@ -150,19 +150,25 @@ and `scaffold/acme_root/om/src/acme/om/base.py`
 content: the model's thinking, attachments, and the usage of a model
 call. An attachment sits in the step as a placeholder (id, name, media
 type, size, keyed hash), never as bytes. The bytes live in blob storage,
-sealed like the step, and render into a request deterministically,
-within the model's limits, so the prompt stays stable and its cache
-stays warm.
+sealed like the step, and are read for each call under the session's
+key. They render into a request deterministically, within the model's
+limits: the media types its provider takes, the bytes of one file and of
+one request, and the files one request carries. A file past them renders
+as its label and the reason, judged where the request first names it,
+so the call goes on, the prompt stays stable, and its cache stays warm.
 
 **Source.** Steps, What a Step Carries.
 
 **Look for.** How an attachment is stored on a step; where its bytes go
-and how they are sealed; how a request renders it.
+and how they are sealed; under which session a call reads them; how a
+request renders it, and one past the model's limits.
 
 **Violation.** Attachment bytes inline in a step's content; a blob
 stored unsealed beside a sealed step; a render that fetches or resizes
 an attachment differently on each call, so the same steps render
-different bytes.
+different bytes; a file past the model's limits sent anyway, so the
+provider refuses the whole call; a call that reads a file under a
+session other than its own.
 
 **Severity.** medium
 

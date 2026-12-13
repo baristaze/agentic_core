@@ -44,7 +44,11 @@ reads, sized for the model that reads it.
   it. A side task, such as a title, reads the latest steps its own
   smaller model holds. A file an input carries renders after a label
   that names it as data, with the attachment's id, which a read of part
-  of it names.
+  of it names. A file renders within its model's limits: the media types
+  its provider takes, the bytes of one file and of one request, and the
+  files one request carries. One past them renders as the reason, judged
+  where the request first names it, so a file's place never moves. The
+  loop reads each carried file's bytes as the call goes out (ADR 1050).
 - **Compact.** When the active window nears its limit, a person asks for
   it, or the agent's model moves to a smaller one, the oldest part is
   folded into a summary before the next request. The latest exchange
