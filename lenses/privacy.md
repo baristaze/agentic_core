@@ -112,20 +112,23 @@ titles that calls the key service once a session.
 Revoking the key destroys every version of the session's key: the
 content becomes noise and the shape stays, every step keeping its place,
 its type, and its cost. It is the erasure of a session's content, in
-place of the guideline's redaction of named fields. Purge removes the
-shape's rows after the shape's own retention; it is the guideline's one
-hard delete, never an on-demand one. Revoking a key destroys what the
-platform holds under it; copies that left it follow their own
-lifetimes.
+place of the guideline's redaction of named fields; the session's files
+and snapshots are noise with it. Purge removes the shape's rows after
+the shape's own retention, and what the session keeps in blob storage
+with them; it is the guideline's one hard delete, never an on-demand
+one. Revoking a key destroys what the platform holds under it; copies
+that left it follow their own lifetimes.
 
 **Source.** Privacy, Three Deletes.
 
 **Look for.** The three delete paths and what each touches; what a
-revoke leaves of each step; what can start a purge.
+revoke leaves of each step and each file; what a purge takes from blob
+storage; what can start a purge.
 
 **Violation.** A revoke that deletes steps or rewrites content; a key
-version a revoke leaves behind; a purge on demand; a mark deleted that
-cannot be undone.
+version a revoke leaves behind; a file that opens after its session's
+key is revoked, or stays in blob storage after its session is purged; a
+purge on demand; a mark deleted that cannot be undone.
 
 **Severity.** medium
 

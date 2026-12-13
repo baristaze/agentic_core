@@ -92,7 +92,7 @@ of](../../../../README.md).
 - **Submit** a result through the gate.
 - **Run** a loop. A run takes up the loop an input woke, or one a park
   let go. It checks the session's isolation spec first, renders a
-  request, reads the bytes of the files it carries from the product's
+  request, reads the bytes of the files it carries from the engine's
   store under the session, once a run, passes the budget gate, writes
   the request, calls the model, and writes the response. A file the store
   cannot give, whose bytes are not of its type, or a PDF past the pages

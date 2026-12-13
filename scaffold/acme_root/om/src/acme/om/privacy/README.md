@@ -40,8 +40,9 @@ of](../../../../README.md).
 - **Seal and open.** Each step that says something is sealed on its way
   into storage and opened on its way out. Nothing else in the engine
   sees it happen. A tool output's text is sealed the same way, under the
-  same key, before it reaches the object store, and so is what a command
-  printed, in its transport's record of how it ended.
+  same key, before it reaches the object store, and so is each file the
+  session keeps. What a command printed is sealed too, in its
+  transport's record of how it ended.
 - **Seal and open a title.** A title is sealed under its title key on
   its way into storage, and a page of them opens at once where it is
   shown: one read of their title keys and one unwrap of the tenant's.
@@ -49,9 +50,10 @@ of](../../../../README.md).
 - **Revoke the key.** Every version is destroyed at once, and the title
   key with them. The content becomes unreadable and the shape stays:
   every step keeps its place, its type, and its cost, and reads as
-  absent, and so does the title. A tool output keeps its
-  record, and its text is noise. A command's record still says how it
-  ended, and what it printed is noise. So is every snapshot, each part
+  absent, and so does the title. A tool output keeps its record, and
+  its text is noise, and so is every file the session keeps. A command's
+  record still says how it ended, and what it printed is noise. So is
+  every snapshot, each part
   of a VM's directory included; what a provider keeps of one outside the
   seal is destroyed with the key. A fork's copy is its child's, and
   stays. It cannot be undone, and the
@@ -72,9 +74,9 @@ of](../../../../README.md).
   revoked a hash confirms nothing about what it stood for.
 - **A memory-only session leaves nothing it said at rest**, sealed or
   not, but its title, which is written with the session before a policy
-  is chosen, and is kept sealed. Its tool output is sealed like any other and held in the memory of
-  the runtime that holds the session, so revoking its key erases it there
-  too.
+  is chosen, and is kept sealed. Its tool output and its files are sealed
+  like any other and held in the memory of the runtime that holds the
+  session, so revoking its key erases them there too.
 - **Every record and key belongs to one org.** Another org that names a
   session finds nothing of it.
 - **A run holds what it read, for the run alone.** The loop keeps the
@@ -97,7 +99,9 @@ sessions' `TitleSealInterface`; the title keys are made and opened in
 memory-only layer `impl/memory_only_agent_steps.py`, and the router
 `impl/routed_agent_steps.py`; `root.private_history` wires all three
 over the one history. The tool outputs' seal is `impl/tool_outputs.py`,
-which the root wires behind the windows' `ToolOutputSealInterface`. A
+which the root wires behind the windows' `ToolOutputSealInterface`, and
+the files' seal is `impl/attachments.py`, which the root wires behind
+the tools' `AttachmentSealInterface` in the engine's attachment store. A
 command's record takes the same blob form (`impl/blobs.py`) through
 `impl/records.py`, which the root wires behind the tools'
 `RecordSealInterface`; each call binds it to its session and key as the

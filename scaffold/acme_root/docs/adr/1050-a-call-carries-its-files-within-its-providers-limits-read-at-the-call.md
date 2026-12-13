@@ -1,6 +1,8 @@
 # ADR 1050: A call carries its files within its provider's limits, read at the call
 
-**Status**: accepted (2026-12-12)
+**Status**: accepted (2026-12-12); its decision that the store is the
+adopter's is superseded by
+[ADR 1051](1051-the-engine-keeps-an-attachments-bytes-sealed-under-its-sessions-key-in-the-tenants-bucket.md)
 
 ## Context
 
