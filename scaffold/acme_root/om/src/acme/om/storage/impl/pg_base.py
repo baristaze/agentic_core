@@ -464,7 +464,9 @@ class PgStorageBase:
             yield session
 
     @asynccontextmanager
-    async def _purge_session_for(self, target: Any, *, org_id: UUID) -> AsyncGenerator[AsyncSession]:
+    async def _purge_session_for(
+        self, target: Any, *, org_id: UUID
+    ) -> AsyncGenerator[AsyncSession]:
         """The funnel for the one statement a serving login may not send: the
         delete of a session and its history, on the purge login's pool, under
         one tenant's scope. The system scope is refused here, before any
