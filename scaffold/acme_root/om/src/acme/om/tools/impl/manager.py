@@ -712,7 +712,10 @@ class ToolsManagerImpl(ToolsManagerInterface):
             refused.append(f"[File {file.name} is not kept: {cause}.]")
         if len(files) > most:
             past = len(files) - most
-            refused.append(f"[{past} more files are not kept: an output keeps {most} at most.]")
+            refused.append(
+                f"[{past} more {'file is' if past == 1 else 'files are'} not kept: "
+                f"an output keeps {most} at most.]"
+            )
         return tuple(kept), tuple(refused)
 
     async def recover(

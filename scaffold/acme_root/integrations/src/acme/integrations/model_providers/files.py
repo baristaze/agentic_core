@@ -42,7 +42,7 @@ class FileLimits(InfraModel):
         None when it can."""
         types = self.image_types if kind == "image" else self.document_types
         if media_type not in types:
-            return f"the model reads no {kind} of type {media_type}"
+            return f"the model reads no {kind} of this type"
         most = self.max_image_bytes if kind == "image" else self.max_file_bytes
         if size > most:
             return f"it is {size} bytes, past the {most} the model reads in one {kind}"
