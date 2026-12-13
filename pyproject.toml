@@ -3,7 +3,7 @@
 # This repository is not a Python package: nothing here is built or
 # published, and uv does not manage it as a project. The engine's
 # agentic-check is a member of the scaffold's workspace, which its own
-# ruff.toml and pyrightconfig.json configure. The release version lives
+# ruff.toml and ty.toml configure. The release version lives
 # in .claude-plugin/plugin.json, never here.
 
 [project]
@@ -35,7 +35,7 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 
 # The scaffold's agentic-check, which tests/test_agentic_check.py reads,
-# is typed by the scaffold's pyright, on the Python a copy pins; the
+# is typed by the scaffold's ty, on the Python a copy pins; the
 # scripts keep the 3.10 floor above, so here it reads as Any.
 [[tool.mypy.overrides]]
 module = ["acme.*"]
