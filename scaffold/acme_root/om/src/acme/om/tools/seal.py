@@ -9,6 +9,7 @@ root wires the privacy namespace's seal behind it."""
 from abc import ABC, abstractmethod
 from uuid import UUID
 
+from acme.om.base import OmBase
 from acme.om.context import TenantContext
 
 
@@ -69,5 +70,44 @@ class SnapshotSealInterface(ABC):
         session; None when the version it names is destroyed, and the
         snapshot with it. A blob no seal of this platform made for it, one
         whose bytes were altered included, is refused (`ValueError`), never
+        read as anything."""
+        ...
+
+
+class SealedAttachment(OmBase):
+    """An attachment's bytes, sealed, and whether its session keeps content
+    at rest: when it does not, the blob is held in the runtime's memory
+    alone, never in the store."""
+
+    blob: bytes
+    at_rest: bool
+
+
+class AttachmentSealInterface(ABC):
+    """The seal an attachment's bytes take before they reach the object
+    store. A file a person or a tool gives a session is content, like the
+    step that names it, so it is sealed under its session's key: a reader
+    of the store sees noise, revoking the key erases it, and the step's
+    placeholder stays."""
+
+    @abstractmethod
+    async def seal(
+        self, ctx: TenantContext, agent_session_id: UUID, attachment_id: UUID, data: bytes
+    ) -> SealedAttachment:
+        """`data` sealed under the current version of the session's key,
+        bound to the tenant, the session, the attachment, and the version, so
+        a blob copied to another attachment or another session opens nothing.
+        A session that keeps no content at rest seals its file all the same,
+        and holds it in memory, so revoking its key erases it there too.
+        `KeyRevoked` when the key is revoked."""
+        ...
+
+    @abstractmethod
+    async def open(
+        self, ctx: TenantContext, agent_session_id: UUID, attachment_id: UUID, sealed: bytes
+    ) -> bytes | None:
+        """The plain bytes of a blob `seal` made for this attachment; None
+        when the version it names is destroyed, and the file with it. A blob
+        no seal of this platform made for it is refused (`ValueError`), never
         read as anything."""
         ...

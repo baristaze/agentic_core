@@ -51,7 +51,7 @@ from acme.om.storage.impl.memory import StorageMemoryImpl
 from acme.om.storage.root import StorageInterface
 from acme.om.tenancy.rules import permissions_of
 from acme.om.tools.attachments import AttachmentReaderInterface, AttachmentStoreInterface
-from acme.om.tools.impl.attachments import AttachmentReaderNullImpl, AttachmentStoreNullImpl
+from acme.om.tools.impl.attachments import AttachmentReaderNullImpl
 from acme.om.tools.impl.manager import ToolsOptions
 from acme.om.tools.native import native_tools
 from acme.om.tools.tool import JobToolInterface, ToolInterface, ToolRuntime
@@ -396,9 +396,9 @@ def loop_over(
     tenant's owner; a suite over Postgres hands in both. `jitter` is what
     the loop draws its retry waits from. The loop's catalog holds the
     engine's tools before the suite's, over `reader`, None the null, and
-    `extra` after them; `store` holds the bytes of the session's files, None
-    the null: a product's own tool, which a kind of `kinds`
-    names. `call_gate` None is the budgets' gate behind the call gate; a
+    `extra` after them: a product's own tool, which a kind of `kinds`
+    names. `store` holds the bytes of the session's files, None the root's
+    own, which the loop reads them through. `call_gate` None is the budgets' gate behind the call gate; a
     suite of a gate of its own builds it from the managers and the clock.
     `language_models_layer` goes to the root as a layer's root hands it in, and the
     loop takes the layer's call credentials. `ceilings` None keeps the
@@ -421,7 +421,6 @@ def loop_over(
     every = (*catalog.values(), *jobs.values(), *extra)
     storage = storage or StorageMemoryImpl()
     reader = reader or AttachmentReaderNullImpl()
-    store = store or AttachmentStoreNullImpl()
     managers = build_managers(
         storage,
         infra,
@@ -490,7 +489,7 @@ def loop_over(
         leases=managers.leases,
         hooks=hooks or LoopHooksNullImpl(),
         jitter=jitter,
-        attachments=store,
+        attachments=managers.attachment_store,
     )
     owner = owner or context(Role.OWNER, make_org())
     return Loop(

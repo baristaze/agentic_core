@@ -183,7 +183,7 @@ module "buckets" {
 
   environment = var.environment
   prefix      = var.bucket_prefix
-  buckets     = ["user-file-uploads", "exports", "tool-outputs", "snapshots"] # acme.infra.buckets.Buckets
+  buckets     = ["user-file-uploads", "exports", "tool-outputs", "snapshots", "attachments"] # acme.infra.buckets.Buckets
   destroyable = var.destroyable
   # The portal sends each part of a file straight to the uploads bucket by
   # a URL the API signed, and fetches it back by a signed link.
