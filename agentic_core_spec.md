@@ -1653,8 +1653,10 @@ stream or a crash after the call was sent is usually billed.
   output rates too. The prompt's size is the provider's count or a
   proven upper bound, never a local estimate. A file counts at the most
   its provider bills for it, never its bytes as tokens: an image at the
-  provider's ceiling for one image, a PDF at its pages at the ceiling
-  for a page, a text at its bytes.
+  provider's ceiling for one image, a text at its bytes. A call that
+  carries a PDF is held at the model's whole window: no provider names a
+  ceiling for a page's text, and a call past the window is refused
+  unbilled.
 - Adapters normalize usage into disjoint classes: providers differ on
   whether cached and reasoning tokens are subsets of their other counts.
   Thinking is never counted from visible text, since a provider may bill

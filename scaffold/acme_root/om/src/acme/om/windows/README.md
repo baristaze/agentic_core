@@ -50,7 +50,8 @@ reads, sized for the model that reads it.
   where the request first names it, so a file's place never moves. A
   file a provider refused a call over renders as that refusal from then
   on. The loop reads each carried file's bytes as the call goes out, and
-  the gate holds each at the most its provider bills for it (ADR 1050).
+  the gate holds each at the most its provider bills for it, and a call
+  that carries a PDF at its model's whole window (ADR 1050).
 - **Compact.** When the active window nears its limit, a person asks for
   it, or the agent's model moves to a smaller one, the oldest part is
   folded into a summary before the next request. The latest exchange
