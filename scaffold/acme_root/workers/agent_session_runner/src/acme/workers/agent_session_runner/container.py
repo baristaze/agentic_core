@@ -18,7 +18,7 @@ from acme.om.agents.types.kind import AgentKind, AgentKindCatalog
 from acme.om.root import Managers, build_managers
 from acme.om.storage.impl.postgres import StoragePostgresImpl
 from acme.om.storage.root import StorageInterface
-from acme.om.tools.attachments import AttachmentReaderInterface
+from acme.om.tools.attachments import AttachmentReaderInterface, AttachmentStoreInterface
 from acme.om.tools.tool import ToolInterface
 from acme.workers.agent_session_runner.settings import AgentSessionRunnerSettings
 
@@ -50,12 +50,14 @@ class RunnerContainer:
         agent_kinds: tuple[AgentKind, ...] = (),
         tool_catalog: tuple[ToolInterface, ...] = (),
         attachment_reader: AttachmentReaderInterface | None = None,
+        attachment_store: AttachmentStoreInterface | None = None,
         domain_classes: tuple[str, ...] = (),
     ) -> RunnerContainer:
         """Over the database, the infra, and the providers the settings
-        name. `agent_kinds`, `tool_catalog`, `attachment_reader`, and
-        `domain_classes` are the product's, as every process that builds the
-        managers passes them; None for the reader refuses every read."""
+        name. `agent_kinds`, `tool_catalog`, `attachment_reader`,
+        `attachment_store`, and `domain_classes` are the product's, as every
+        process that builds the managers passes them; None for the reader
+        refuses every read, and None for the store reads and keeps no file."""
         storage = StoragePostgresImpl(
             settings.role_urls(),
             settings.role_pools(),
@@ -73,6 +75,7 @@ class RunnerContainer:
             agent_kinds=agent_kinds,
             tool_catalog=tool_catalog,
             attachment_reader=attachment_reader,
+            attachment_store=attachment_store,
             domain_classes=domain_classes,
         )
 
@@ -87,6 +90,7 @@ class RunnerContainer:
         agent_kinds: tuple[AgentKind, ...] = (),
         tool_catalog: tuple[ToolInterface, ...] = (),
         attachment_reader: AttachmentReaderInterface | None = None,
+        attachment_store: AttachmentStoreInterface | None = None,
         domain_classes: tuple[str, ...] = (),
     ) -> RunnerContainer:
         """The managers over whichever roots the caller chose."""
@@ -99,6 +103,7 @@ class RunnerContainer:
                 agent_kinds=agent_kinds,
                 tool_catalog=tool_catalog,
                 attachment_reader=attachment_reader,
+                attachment_store=attachment_store,
                 domain_classes=domain_classes,
             ),
         )

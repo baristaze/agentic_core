@@ -18,6 +18,7 @@ from acme.infra.agent_workspaces import (
     Durability,
 )
 from acme.infra.outages import OutageSignalInterface
+from acme.integrations.model_providers.calls import FileData
 from acme.om.agent_sessions import AgentSessionsManagerInterface
 from acme.om.agent_sessions.types.agent_session import AgentSession
 from acme.om.agent_steps import AgentStepsManagerInterface
@@ -53,6 +54,8 @@ from acme.om.language_models.types.fill import Fill
 from acme.om.leases import LeasesManagerInterface
 from acme.om.leases.types.request import Standing
 from acme.om.tools import ToolsManagerInterface
+from acme.om.tools.attachments import AttachmentStoreInterface
+from acme.om.tools.impl.attachments import AttachmentStoreNullImpl
 from acme.om.tools.native.load_toolset import callable_tools, loads
 from acme.om.tools.registry import ToolRegistry
 from acme.om.tools.rules import (
@@ -148,6 +151,9 @@ class RunState:
     failures: int = 0  # provider errors in a row
     tried: list[Fill] = field(default_factory=lambda: [])
     refused: RenderedRequest | None = None  # a request the provider refused as too long
+    # The files the run's calls carried, read once a run, by attachment id:
+    # their bytes, or why they were not read. Each call keeps those it carries.
+    files: dict[UUID, FileData | str] = field(default_factory=lambda: {})
     sink_failed: bool = False  # the stream sink refused a part; it is logged once
     # The jobs the loop parked on whose calls were open when the run began,
     # by key: whatever the run has not answered goes with its loop's end.
@@ -210,12 +216,17 @@ class LoopCore(ABC):
         domain_classes: Sequence[str] = (),
         hooks: LoopHooksInterface,
         jitter: Callable[[], float] = random.random,
+        attachments: AttachmentStoreInterface | None = None,
     ) -> None:
         """`credentials` answers the client each call runs on and the
         credential it carries: the platform's key, or a tenant's. `leases`
         answers where each request a tool asked in line stands. `hooks` is
         where a layer above extends each run: a session's attached toolsets,
-        and the steps it appends before the run's first call."""
+        and the steps it appends before the run's first call. `attachments`
+        answers the bytes of the files a call carries, from the tenant's own
+        store under the session's key: None the null, which reads none, so
+        each file is shown as the reason."""
+        self._attachments = attachments or AttachmentStoreNullImpl()
         self._hooks = hooks
         self._jitter = jitter
         self._leases = leases

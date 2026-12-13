@@ -79,8 +79,8 @@ from acme.om.spend_budgets.pricing import PricingInterface
 from acme.om.storage.root import StorageInterface
 from acme.om.tenancy import TenancyManagerInterface
 from acme.om.tools import ToolRegistry, ToolsManagerInterface
-from acme.om.tools.attachments import AttachmentReaderInterface
-from acme.om.tools.impl.attachments import AttachmentReaderNullImpl
+from acme.om.tools.attachments import AttachmentReaderInterface, AttachmentStoreInterface
+from acme.om.tools.impl.attachments import AttachmentReaderNullImpl, AttachmentStoreNullImpl
 from acme.om.tools.impl.bases import AgentWorkspaceBases
 from acme.om.tools.impl.manager import ToolsManagerImpl, ToolsOptions
 from acme.om.tools.impl.snapshots import SnapshotStore
@@ -160,7 +160,9 @@ class AgentRootOptions:
     engine's own (`native_tools`), of which a session's registry holds those
     its kind names; a tool of the adopter's that takes an engine tool's name
     is refused. `attachment_reader` is what reads an attachment's text for
-    the engine's read tool, None the null that refuses. Then
+    the engine's read tool, None the null that refuses; `attachment_store`
+    what reads an attachment's bytes for a model's call and keeps a tool's
+    file, None the null, which reads and keeps none. Then
     `domain_classes`, the classes the adopter declares; `stream_sink`, the
     carrier its parts go to, None the quiet null, which drops them;
     `loop_options`; and `loop_hooks`, where a layer above extends each run,
@@ -189,6 +191,7 @@ class AgentRootOptions:
     stream_sink: StreamSinkInterface | None = None
     tool_catalog: tuple[ToolInterface, ...] = ()
     attachment_reader: AttachmentReaderInterface | None = None
+    attachment_store: AttachmentStoreInterface | None = None
     domain_classes: tuple[str, ...] = ()
     loop_options: LoopOptions | None = None
     loop_hooks: LoopHooksInterface | None = None
@@ -356,6 +359,7 @@ def build_agent_managers(
         options.attribution_options or AttributionOptions(),
     )
     reader = options.attachment_reader or AttachmentReaderNullImpl()
+    store = options.attachment_store or AttachmentStoreNullImpl()
     # What a model request reads: rendered from the history, compacted by
     # the summarizer through the model providers, behind the gate, paid for
     # by the spender attribution names.
@@ -448,6 +452,7 @@ def build_agent_managers(
             tools_settings.purge_batch,
             utcnow,
         ),
+        attachments=store,
     )
     # A child's report reaches its parent through windows, which bounds it.
     # The toolsets a layer's hooks attach to a session are the loop's, and
@@ -509,6 +514,7 @@ def build_agent_managers(
             leases=leases,
             domain_classes=options.domain_classes,
             hooks=hooks,
+            attachments=store,
         ),
     )
     return managers

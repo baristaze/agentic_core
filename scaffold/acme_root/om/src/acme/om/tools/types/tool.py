@@ -3,7 +3,9 @@ code, from an MCP server, or from a sub-agent. The model sees the name, the
 description, and the input schema. Policy keys on the class and the target;
 the effect decides what may be repeated. A tool's input is a typed model
 that refuses unknown fields, and its output is a typed model, rendered to
-the model within a bound."""
+the model within a bound. An output may carry files (`WithFiles`): each is
+kept as an attachment of its response, and the model reads it as an image
+or a document beside the output's text."""
 
 from datetime import timedelta
 from enum import StrEnum
@@ -61,6 +63,24 @@ class ToolInput(OmBase):
         gated: what its tool `declared`, unless the input says more, as a
         spawn that forks does."""
         return declared
+
+
+class ToolFile(OmBase):
+    """A file a tool answers with, such as an image it read: its name, its
+    media type, and its bytes."""
+
+    name: str = Field(min_length=1, max_length=200)
+    media_type: str = Field(min_length=1, max_length=200)
+    data: bytes
+
+
+class WithFiles(OmBase):
+    """The root of an output that carries files. The model reads the rest of
+    the output as its text, and each file after it, within the model's
+    limits; a file no model could read is refused, with its cause, beside
+    that text."""
+
+    files: tuple[ToolFile, ...] = ()
 
 
 class ToolSpec(OmBase):

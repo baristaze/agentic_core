@@ -11,10 +11,17 @@ from uuid import UUID
 
 from acme.infra.base import SYSTEM_SCOPE
 from acme.infra.outages import Outage
-from acme.integrations.model_providers.calls import Finished, ModelReply, StreamPart
+from acme.integrations.model_providers.calls import (
+    FileData,
+    Finished,
+    ModelCall,
+    ModelReply,
+    StreamPart,
+)
 from acme.integrations.model_providers.failures import ModelCallFailed
 from acme.integrations.model_providers.types import ErrorAnswer, ErrorKind, StopReason
 from acme.om.agent_steps.types.agent_step import AgentStep
+from acme.om.agent_steps.types.content import Attachment
 from acme.om.agent_steps.types.header import (
     LoopOutcome,
     ModelResponseHeader,
@@ -47,7 +54,7 @@ from acme.om.spend_budgets.timing import CallTimer
 from acme.om.spend_budgets.types.usage import CallSite
 from acme.om.tools.native.load_toolset import loads
 from acme.om.tools.native.write_agent_plan import current_agent_plan
-from acme.om.windows.rules import request_step
+from acme.om.windows.rules import request_step, with_files
 from acme.om.windows.types.window import RenderedRequest
 
 log = logging.getLogger(__name__)
@@ -189,21 +196,23 @@ class LoopModelTurn(LoopCore):
         used: CallClient,
         history: Sequence[AgentStep],
     ) -> AgentStep:
-        """One model call: who spoke and who pays, the gate's hold, the request
-        persisted, the stream emitted as it arrives, and the response
-        persisted before anything acts on it. The call goes out on `used`,
-        and the gate holds it knowing which key that is. As the run's first
-        call goes out, a kind that prepares early starts preparing its
-        workspace beside it, from what `history` names."""
+        """One model call: who spoke and who pays, the bytes of the files it
+        carries, the gate's hold, the request persisted, the stream emitted
+        as it arrives, and the response persisted before anything acts on
+        it. The call goes out on `used`, and the gate holds it knowing which
+        key that is, and every byte of its files. As the run's first call
+        goes out, a kind that prepares early starts preparing its workspace
+        beside it, from what `history` names."""
         ctx, agent_session_id = run.ctx, run.agent_session_id
         said = rendered.attribution
+        call = await self._with_files(run, rendered)
         hold = await self._gate.authorize(
             ctx,
             agent_session_id,
             said.spender,
             MAIN,
             fill,
-            rendered.call,
+            call,
             credential=used.credential,
         )
         request = request_step(
@@ -234,7 +243,7 @@ class LoopModelTurn(LoopCore):
 
         try:
             try:
-                parts = timer.parts(used.client.stream(rendered.call))
+                parts = timer.parts(used.client.stream(call))
                 reply = await self._stream(run, parts, response_id)
             except ModelCallFailed as failed:
                 # Nothing streamed back: the call was refused before it was
@@ -263,6 +272,42 @@ class LoopModelTurn(LoopCore):
         finally:
             # Over, whichever way: its step is stored, or its call failed.
             self._tell(run, self._sink.completed, response_id)
+
+    async def _with_files(self, run: RunState, rendered: RenderedRequest) -> ModelCall:
+        """The rendered call with the bytes of the files it carries, each read
+        from the tenant's store under the call's own session, so its key
+        opens it, and read once a run. A file the store cannot give, or
+        whose bytes are not the size its placeholder holds, which the
+        render's bounds were judged on, is in its place as the reason, and
+        the call goes on."""
+        read: dict[UUID, FileData | str] = {}
+        for attachment in rendered.attachments:
+            got = run.files.get(attachment.id)
+            if got is None:
+                got = await self._file(run, attachment)
+            read[attachment.id] = got
+        run.files = read
+        return with_files(rendered.call, read)
+
+    async def _file(self, run: RunState, attachment: Attachment) -> FileData | str:
+        try:
+            data = await self._attachments.read_bytes(run.ctx, run.agent_session_id, attachment)
+        except OmException as refused:
+            log.warning(
+                "session %s: attachment %s is not read: %s",
+                run.agent_session_id,
+                attachment.id,
+                type(refused).__name__,
+            )
+            return "its bytes could not be read"
+        if len(data) != attachment.size:
+            return f"its bytes are not the {attachment.size} its placeholder records"
+        return FileData(
+            attachment_id=attachment.id,
+            name=attachment.name,
+            media_type=attachment.media_type,
+            data=data,
+        )
 
     async def _stream(
         self, run: RunState, parts: AsyncIterator[StreamPart], response_id: UUID

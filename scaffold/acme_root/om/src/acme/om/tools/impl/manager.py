@@ -29,10 +29,11 @@ from acme.infra.transports import (
     SecretUse,
     TransportInterface,
 )
+from acme.integrations.model_providers.files import matches, taken
 from acme.om.agent_steps import AgentStepsManagerInterface
 from acme.om.agent_steps.rules import actor_of, origin_of
 from acme.om.agent_steps.types.agent_step import AgentStep, AgentStepType
-from acme.om.agent_steps.types.content import UNPARSED, Content, TextBlock
+from acme.om.agent_steps.types.content import UNPARSED, Attachment, Content, TextBlock
 from acme.om.agent_steps.types.header import (
     AgentWorkspaceSnapshot,
     ControlCommand,
@@ -63,6 +64,8 @@ from acme.om.exceptions import (
 from acme.om.outbox import OutboxRelayInterface
 from acme.om.outbox.types.row import OutboxRow, versioned_row
 from acme.om.tenancy import TenancyManagerInterface
+from acme.om.tools.attachments import AttachmentStoreInterface
+from acme.om.tools.impl.attachments import AttachmentStoreNullImpl
 from acme.om.tools.impl.bases import AgentWorkspaceBases
 from acme.om.tools.impl.snapshots import SnapshotStore
 from acme.om.tools.manager import KeyedHash, ToolsManagerInterface
@@ -70,6 +73,7 @@ from acme.om.tools.registry import ToolRegistry
 from acme.om.tools.rules import (
     CAPABILITY_MISSING,
     DEFAULT_CEILINGS,
+    FILE_HASH,
     INPUT_HASH,
     STALE_STATUS,
     approver_roles,
@@ -104,7 +108,7 @@ from acme.om.tools.types.call import (
     Verdict,
 )
 from acme.om.tools.types.policy import Decision, ToolPolicy, ToolPolicyCall, ToolPolicyLayer
-from acme.om.tools.types.tool import ToolInput, ToolMode
+from acme.om.tools.types.tool import ToolFile, ToolInput, ToolMode, WithFiles
 
 log = logging.getLogger(__name__)
 
@@ -121,6 +125,9 @@ class ToolsOptions(OmBase):
     engine_limit: timedelta = timedelta(minutes=30)  # the engine's ceiling on one call
     approval_lifetime: timedelta = timedelta(hours=1)  # an approval expires, and is asked again
     max_output_chars: int = 50_000  # what the model reads of one output, at most
+    # The files one output keeps, at most; each is bounded as a model's call
+    # bounds it, and those past the count are refused, with the count.
+    max_answer_files: int = Field(default=4, gt=0)
     history_page: int = 200  # steps one read of a call's later history takes
     purge_batch: int = 1000  # policies one purge statement deletes at most
     # How long past a call's deadline a tool that is not ending is waited on
@@ -160,7 +167,12 @@ class ToolsManagerImpl(ToolsManagerInterface):
         snapshots: SnapshotStore,
         bases: AgentWorkspaceBases,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        attachments: AttachmentStoreInterface | None = None,
     ) -> None:
+        """`attachments` keeps the files a tool answers with, in the tenant's
+        own store, under the call's session: None the null, which refuses
+        each, so the model reads the cause beside the output's text."""
+        self._attachments = attachments or AttachmentStoreNullImpl()
         self._broker = broker
         self._snapshots = snapshots
         self._bases = bases
@@ -651,12 +663,57 @@ class ToolsManagerImpl(ToolsManagerInterface):
         if not isinstance(output, tool.spec.output_model):
             detail = f"{tool.spec.name} answered {type(output).__name__}, not its output type"
             return self._answer(request, detail, ToolFailure.PERMANENT)
-        text = output.model_dump_json()
-        limit = self._options.max_output_chars
+        # An output's files are kept apart from its text, and each refused
+        # file's cause goes before the text, so no bound on the text cuts it.
+        files = output.files if isinstance(output, WithFiles) else ()
+        kept, refused = await self._keep_files(ctx, request, files)
+        notes = "".join(f"{line}\n" for line in refused)
+        omitted = {"files"} if isinstance(output, WithFiles) else None
+        text = output.model_dump_json(exclude=omitted)
+        limit = max(self._options.max_output_chars - len(notes), 1)
         if len(text) > limit:
             # Each of its strings keeps its own end, never only the last's.
-            text = bounded_json(output.model_dump(mode="json"), limit)
-        return self._answer(request, text)
+            text = bounded_json(output.model_dump(mode="json", exclude=omitted), limit)
+        return self._answer(request, notes + text, files=kept)
+
+    async def _keep_files(
+        self, ctx: TenantContext, request: AgentStep, files: Sequence[ToolFile]
+    ) -> tuple[tuple[Attachment, ...], tuple[str, ...]]:
+        """The files of a call's output that are kept, each as an attachment
+        of the call's session, and a line for each one refused, with its
+        cause: one no model could read, by its media type or its size; one
+        whose bytes are not of the type it names, which its provider would
+        refuse on every call that carries it; one past the count; or one the
+        store refused."""
+        most = self._options.max_answer_files
+        agent_session_id = request.agent_session_id
+        kept: list[Attachment] = []
+        refused: list[str] = []
+        for file in files[:most]:
+            cause = taken(file.media_type, len(file.data))
+            if cause is None and not matches(file.media_type, file.data):
+                cause = f"its bytes are not a file of type {file.media_type}"
+            if cause is None:
+                keyed = await self._keyed_hash(ctx, agent_session_id, file.data)
+                attachment = Attachment(
+                    id=new_id(),
+                    name=file.name,
+                    media_type=file.media_type,
+                    size=len(file.data),
+                    hash=FILE_HASH + keyed,
+                )
+                try:
+                    await self._attachments.keep(ctx, agent_session_id, attachment, file.data)
+                except OmException as failed:
+                    cause = failed.message
+                else:
+                    kept.append(attachment)
+                    continue
+            refused.append(f"[File {file.name} is not kept: {cause}.]")
+        if len(files) > most:
+            past = len(files) - most
+            refused.append(f"[{past} more files are not kept: an output keeps {most} at most.]")
+        return tuple(kept), tuple(refused)
 
     async def recover(
         self,
@@ -977,10 +1034,15 @@ class ToolsManagerImpl(ToolsManagerInterface):
                 return ToolFailure.PERMANENT, f"{tool.spec.name} failed: {type(error).__name__}"
 
     def _answer(
-        self, request: AgentStep, text: str, failure: ToolFailure | None = None
+        self,
+        request: AgentStep,
+        text: str,
+        failure: ToolFailure | None = None,
+        *,
+        files: Sequence[Attachment] = (),
     ) -> AgentStep:
         limit = self._options.max_output_chars
-        return response(new_id(), self._clock(), request, text, failure, limit=limit)
+        return response(new_id(), self._clock(), request, text, failure, limit=limit, files=files)
 
     def _seconds_until(self, moment: datetime) -> float:
         return max((moment - self._clock()).total_seconds(), 0.0)
