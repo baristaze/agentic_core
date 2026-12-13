@@ -83,7 +83,7 @@ def runs_asked(loop: Loop, agent_session_id: UUID) -> int:
     """How many runs of the session's loop its work queue was asked for."""
     work = loop.storage.get_work_storage()
     assert isinstance(work, WorkStorageMemoryImpl)
-    items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+    items = [item for _, item in work._items.values()]
     return len(
         [
             i

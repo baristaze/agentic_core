@@ -69,7 +69,7 @@ class Engine:
     def runs(self, agent_session_id: UUID) -> list[WorkItem]:
         work = self.storage.get_work_storage()
         assert isinstance(work, WorkStorageMemoryImpl)
-        items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+        items = [item for _, item in work._items.values()]
         return [
             i
             for i in items

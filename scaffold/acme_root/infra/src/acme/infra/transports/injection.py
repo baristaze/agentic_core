@@ -3,7 +3,7 @@ attached outside the workspace, the injected ones resolved by name under the
 workspace's tenant, and the redaction that matches them. Nothing here
 outlives the command (ADR 1003)."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -28,7 +28,7 @@ async def injected(
     broker: CredentialBrokerInterface,
     workspace: AgentWorkspace,
     command: CommandSpec,
-) -> AsyncIterator[Injection]:
+) -> AsyncGenerator[Injection]:
     """Attaches the brokered secrets, resolves the injected ones, and takes
     back what was attached when the command ends, however it ends. A secret
     that cannot be attached or resolved refuses the command before it runs:

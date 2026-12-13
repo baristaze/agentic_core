@@ -153,7 +153,7 @@ class Case:
     def runs_of(self, agent_session_id: str) -> int:
         work = self.container.storage.get_work_storage()
         assert isinstance(work, WorkStorageMemoryImpl)
-        items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+        items = [item for _, item in work._items.values()]
         return len(
             [
                 i

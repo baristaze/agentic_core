@@ -76,7 +76,7 @@ def test_the_assistant_is_offered_in_the_local_and_staging_stacks_alone(
     def never() -> object:
         raise AssertionError("no tool is built that reads nothing")
 
-    offered_kinds, offered_tools = offered(environment, declared, never)  # pyright: ignore[reportArgumentType]
+    offered_kinds, offered_tools = offered(environment, declared, never)  # ty: ignore[invalid-argument-type]
 
     assert tuple(kind.name for kind in offered_kinds) == kinds
     assert tuple(tool.spec.name for tool in offered_tools) == ((LIST_FILES,) if kinds else ())

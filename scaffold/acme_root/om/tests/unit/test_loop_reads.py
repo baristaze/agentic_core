@@ -58,7 +58,7 @@ class LoopReads(AgentStepStorageInterface):
             if frame.f_code.co_filename.endswith(HISTORY) and frame.f_code.co_name == "_history":
                 self.reads.append(Read(after_seq, [step.seq for step in found]))
                 break
-            frame = frame.f_back  # type: ignore[assignment]
+            frame = frame.f_back
         return found
 
     async def read_cursor(self, org_id: UUID, agent_session_id: UUID) -> AgentStepCursor:
@@ -76,7 +76,7 @@ async def test_a_run_reads_its_history_whole_once_and_reads_back_nothing_it_wrot
 ) -> None:
     storage = StorageMemoryImpl()
     counted = LoopReads(storage.get_agent_step_storage())
-    storage.get_agent_step_storage = lambda: counted  # type: ignore[method-assign]
+    storage.get_agent_step_storage = lambda: counted
     loop = loop_over(tmp_path, storage=storage)
     agent_session_id = await loop.start()
     await loop.say(agent_session_id, "Note the fix, then say so.")
@@ -105,7 +105,7 @@ async def test_a_step_another_writes_mid_run_is_read_and_the_runs_own_are_not(
 ) -> None:
     storage = StorageMemoryImpl()
     counted = LoopReads(storage.get_agent_step_storage())
-    storage.get_agent_step_storage = lambda: counted  # type: ignore[method-assign]
+    storage.get_agent_step_storage = lambda: counted
     loop = loop_over(tmp_path, storage=storage)
     agent_session_id = await loop.start()
     await loop.say(agent_session_id, "Look it up.")

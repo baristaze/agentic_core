@@ -240,9 +240,9 @@ def _redacted(value: Any, redactor: Redactor) -> Any:
     if isinstance(value, str):
         return redactor.redact(value)
     if isinstance(value, Mapping):
-        return {_redacted(k, redactor): _redacted(v, redactor) for k, v in value.items()}  # type: ignore[misc]
+        return {_redacted(k, redactor): _redacted(v, redactor) for k, v in value.items()}
     if isinstance(value, list | tuple):
-        return [_redacted(item, redactor) for item in value]  # type: ignore[misc]
+        return [_redacted(item, redactor) for item in value]
     return value
 
 

@@ -19,7 +19,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -329,7 +329,7 @@ async def test_a_changed_definition_is_refused_with_its_reason_until_its_pin_mov
 
 
 @contextmanager
-def logged(*, json_logs: bool) -> Iterator[io.StringIO]:
+def logged(*, json_logs: bool) -> Generator[io.StringIO]:
     """Every line the engine's logging writes, configured as a process
     configures it, at its most verbose. The text format writes an exception
     whole."""
@@ -340,7 +340,7 @@ def logged(*, json_logs: bool) -> Iterator[io.StringIO]:
     written = io.StringIO()
     for handler in root.handlers:
         assert isinstance(handler, logging.StreamHandler)
-        handler.setStream(written)  # pyright: ignore[reportUnknownMemberType]
+        handler.setStream(written)
     try:
         yield written
     finally:

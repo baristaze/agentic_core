@@ -87,7 +87,7 @@ def answer_to(steps: list[AgentStep], request: AgentStep) -> AgentStep:
 
 
 def text_of(step: AgentStep) -> str:
-    return step.as_tool_response().parts[0].text  # type: ignore[union-attr]
+    return step.as_tool_response().parts[0].text  # ty: ignore[missing-union-attribute]
 
 
 def cancel(loop: Loop, agent_session_id: UUID) -> AgentStep:

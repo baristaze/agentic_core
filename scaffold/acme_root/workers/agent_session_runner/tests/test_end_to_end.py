@@ -534,5 +534,5 @@ async def test_a_real_loop_runs_end_to_end_on_a_live_provider(
         "held_usd": spend.held_cost_micros / 1_000_000,
     }
     assert session["status"] == "idle" and steps[-1]["outcome"] == "succeeded", report
-    assert "tool_response" in report["steps"]  # pyright: ignore[reportOperatorIssue]
+    assert "tool_response" in report["steps"]  # ty: ignore[unsupported-operator]
     assert 0 < spend.spent_cost_micros <= LIVE_SPEND_BUDGET_MICROS and spend.held_cost_micros == 0

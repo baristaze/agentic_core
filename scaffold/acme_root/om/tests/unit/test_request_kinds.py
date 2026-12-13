@@ -112,7 +112,7 @@ def test_every_version_of_a_kind_runs_in_one_place() -> None:
 def work_for(loop: Loop, agent_session_id: object) -> list[str]:
     work = loop.storage.get_work_storage()
     assert isinstance(work, WorkStorageMemoryImpl)
-    items = [item for _, item in work._items.values()]  # pyright: ignore[reportPrivateUsage]
+    items = [item for _, item in work._items.values()]
     return [str(i.kind) for i in items if i.target_id == agent_session_id]
 
 

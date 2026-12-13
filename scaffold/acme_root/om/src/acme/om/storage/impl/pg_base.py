@@ -7,7 +7,7 @@ existing id."""
 
 import logging
 import re
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncGenerator, Iterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any, cast
@@ -424,7 +424,7 @@ class PgStorageBase:
         org_id: UUID,
         user_id: UUID | None = None,
         identity_id: UUID | None = None,
-    ) -> AsyncIterator[AsyncSession]:
+    ) -> AsyncGenerator[AsyncSession]:
         """A short session on the pool of the one role `target` touches, opened
         under the scope of the call. Every connection of that pool carries the
         role's statement deadline from the moment it opens, so no statement
@@ -464,7 +464,9 @@ class PgStorageBase:
             yield session
 
     @asynccontextmanager
-    async def _purge_session_for(self, target: Any, *, org_id: UUID) -> AsyncIterator[AsyncSession]:
+    async def _purge_session_for(
+        self, target: Any, *, org_id: UUID
+    ) -> AsyncGenerator[AsyncSession]:
         """The funnel for the one statement a serving login may not send: the
         delete of a session and its history, on the purge login's pool, under
         one tenant's scope. The system scope is refused here, before any
@@ -491,7 +493,7 @@ class PgStorageBase:
         org_id: UUID,
         user_id: UUID | None = None,
         identity_id: UUID | None = None,
-    ) -> AsyncIterator[AsyncSession]:
+    ) -> AsyncGenerator[AsyncSession]:
         """A session begun under its scope on one login's pool, with the
         driver's failures to answer in time translated (`not_in_time`)."""
         try:

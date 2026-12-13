@@ -98,7 +98,7 @@ LOUD: list[tuple[object, object, Callable[[], Awaitable[Any]]]] = [
             uuid4(),
             PAYER,
             "main",
-            None,  # type: ignore[arg-type]
+            None,  # ty: ignore[invalid-argument-type]
             CALL,
             credential="platform",
         ),

@@ -208,7 +208,7 @@ async def test_a_message_that_lands_after_the_render_is_neither_delivered_nor_cr
         reply(use("lookup", q="what the colleague asked", use_id="use_2")),
         reply(said("Done.")),
     )
-    hashes = loop.managers.windows._hashes  # type: ignore[attr-defined]
+    hashes = loop.managers.windows._hashes  # ty: ignore[missing-attribute]
     keyed = hashes.keyed_hash
     landed: list[AgentStep] = []
 

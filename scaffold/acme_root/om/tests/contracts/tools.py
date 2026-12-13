@@ -281,7 +281,7 @@ def tools_over(
     claims: CacheInterface | None = None,
 ) -> Tools:
     storage = StorageMemoryImpl()
-    members = Members()  # pyright: ignore[reportAbstractUsage] (a partial double)
+    members = Members()  # ty: ignore[abstract-class-instantiation] (a partial double)
     steps = AgentStepsManagerImpl(
         storage.get_agent_step_storage(),
         members,
@@ -297,7 +297,7 @@ def tools_over(
         storage.get_outbox_storage(), storage.get_change_event_storage(), TopicsMemoryImpl()
     )
     clock = Clock()
-    attribution = Answering()  # pyright: ignore[reportAbstractUsage] (a partial double)
+    attribution = Answering()  # ty: ignore[abstract-class-instantiation] (a partial double)
     waits: list[float] = []
     keys = AgentSessionKeysImpl(storage.get_privacy_storage(), KeyServiceMemoryImpl())
     hashes = PromptHashMemoryImpl()

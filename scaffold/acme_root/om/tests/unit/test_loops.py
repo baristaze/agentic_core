@@ -68,9 +68,9 @@ async def test_a_loop_runs_model_tool_model_and_succeeds_persisting_each_step_fi
     async def watched(*args: object, **kwargs: object) -> object:
         # The tool runs only once its request is in the history.
         seen.append([step.type for step in await loop.history(agent_session_id)])
-        return await original(*args, **kwargs)  # type: ignore[arg-type]
+        return await original(*args, **kwargs)  # ty: ignore[invalid-argument-type]
 
-    tool.run = watched  # type: ignore[method-assign]
+    tool.run = watched  # ty: ignore[invalid-assignment]
 
     run = await loop.loops.run(loop.owner, agent_session_id)
 
