@@ -152,23 +152,26 @@ call. An attachment sits in the step as a placeholder (id, name, media
 type, size, keyed hash), never as bytes. The bytes live in blob storage,
 sealed like the step, and are read for each call under the session's
 key. They render into a request deterministically, within the model's
-limits: its provider's media types, sizes, and count of files. A file
-past them renders as its label and the reason, judged where the request
-first names it, so the call goes on, the prompt stays stable, and its
-cache stays warm.
+limits: its provider's media types, sizes, pages, and count of files. A
+file past them, one whose bytes are not of its type, or one its provider
+refused a request over renders as its label and the reason, so the call
+goes on and its cache stays warm.
 
 **Source.** Steps, What a Step Carries.
 
 **Look for.** How an attachment is stored on a step; where its bytes go
 and how they are sealed; under which session a call reads them; how a
-request renders it, and one past the model's limits.
+request renders it, one past the model's limits, and one its provider
+refused.
 
 **Violation.** Attachment bytes inline in a step's content; a blob
 stored unsealed beside a sealed step; a render that fetches or resizes
 an attachment differently on each call, so the same steps render
-different bytes; a file past the model's limits sent anyway, so the
-provider refuses the whole call; a call that reads a file under a
-session other than its own.
+different bytes; a file past the model's limits, or whose bytes are not
+of its type, sent anyway, so the provider refuses the whole call; a file
+the provider refused a request over sent again, so it ends every run of
+its session; a call that reads a file under a session other than its
+own.
 
 **Severity.** medium
 

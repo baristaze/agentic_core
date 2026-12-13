@@ -45,6 +45,7 @@ the provider's is closer to, and its test.
 | File | Change |
 |------|--------|
 | `integrations/src/<name>/integrations/model_providers/types.py` | `<PROVIDER>` in `ProviderName` |
+| `integrations/src/<name>/integrations/model_providers/files.py` | the provider's row in `FILE_LIMITS`: the media types it reads as an image and as a document, the most bytes of one file and one call, the most files and pages, and the most one image and one page bill, each from its documentation |
 | `integrations/src/<name>/integrations/impl/configured.py` | the adapter in the `live` registry of `model_providers_for` |
 | `integrations/src/<name>/integrations/settings.py` | `<provider>_api_key`, in the validator that reads empty or `off` as none, and `<provider>_base_url` |
 | `.env.example` | both settings under the model providers, as the others are, and the provider in the comment that names the `live` adapters |

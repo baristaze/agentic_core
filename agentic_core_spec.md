@@ -337,9 +337,12 @@ size, keyed hash), never as bytes. The bytes live in blob storage, sealed
 like the step, and are read for each call under the session's key. They
 are rendered into a request deterministically, within the model's
 limits: the media types its provider takes, the bytes of one file and of
-one request, and the files one request carries. A file past them renders
-as its label and the reason, judged where the request first names it, so
-the call goes on, the prompt stays stable, and its cache stays warm.
+one request, the files one request carries, and the pages of one
+document. A file past them renders as its label and the reason, judged
+where the request first names it, so the call goes on, the prompt stays
+stable, and its cache stays warm. So does a file whose bytes are not of
+the type it names, and one its provider refused a request over
+([Provider Errors](#provider-errors)).
 
 ### Written Once, Referenced Everywhere
 
@@ -744,6 +747,11 @@ the status, because providers disagree on codes:
 | `model_unavailable` | Re-resolves the model role and switches ([Fill Sets and Switches](#fill-sets-and-switches)) |
 | `billing`, `credential` | Never waits in process: parks at once, naming the unlock and who must fix the key or the account, and tries again after a wait, so a fix made at the provider wakes it |
 | `invalid_request`, `permanent` | Ends the loop `errored`, with the evidence |
+
+A request that carries files and is refused as `invalid_request` or
+`context_overflow` marks each of its files refused instead, and is made
+once more without them. A file the provider cannot read then fails one
+request, never every run of its session.
 
 Retries follow the guideline's [Direction of Calls][g-calls], never
 sooner than the provider's retry-after. A provider SDK keeps its own
@@ -1643,7 +1651,10 @@ stream or a crash after the call was sent is usually billed.
 - "Highest rate" includes a cache write when the request writes cache
   and a long-context tier when the prompt can cross it; the tier raises
   output rates too. The prompt's size is the provider's count or a
-  proven upper bound, never a local estimate.
+  proven upper bound, never a local estimate. A file counts at the most
+  its provider bills for it, never its bytes as tokens: an image at the
+  provider's ceiling for one image, a PDF at its pages at the ceiling
+  for a page, a text at its bytes.
 - Adapters normalize usage into disjoint classes: providers differ on
   whether cached and reasoning tokens are subsets of their other counts.
   Thinking is never counted from visible text, since a provider may bill

@@ -13,34 +13,65 @@ failed the call. A tool's result could hold only text, though the content
 model lets it hold an image or a document.
 
 A provider refuses a whole call over one file it cannot read: a media
-type it does not take, a file past its size, or a request past its bytes.
-A render is a pure function of the steps, so the same window renders the
+type it does not take, a file past its size, a PDF past its pages, bytes
+that are not of the type they name, or a request past its bytes. A
+render is a pure function of the steps, so the same window renders the
 same call and the provider's cache stays warm. The bytes are not at hand
 there.
+
+A provider bills an image by its pixels, downscaled to a ceiling, and a
+PDF by its pages, each an image and its text. A file's bytes tell
+neither: a 3 MB photo bills a few thousand tokens at most, and a sparse
+100-page PDF of 30 KB bills more than 150,000.
 
 ## Decision
 
 **A call's files are judged at the render, by their placeholders.** Each
 provider has its file limits (`model_providers.files.FILE_LIMITS`): the
 media types it takes as an image and as a document, the most bytes one
-image and one file hold, and the most files and bytes one call carries.
-Each sits under what the provider documents, which leaves room for the
-call's text. The render judges each file once, where the request first
-names it, against those limits and the files before it alone. A file
+image and one file hold, the most files and bytes one call carries, and
+the most pages one PDF holds. Each sits under what the provider
+documents, which leaves room for the call's text. The render judges each
+file once, where the request first names it, against those limits and
+the files before it alone. A file
 past them is in its place as its label and the reason, and the call goes
 on. A file's place in one request is its place in the next, so a
 request's prompt stays the prefix of the next one's. A later file past
 the count waits for a compaction, which starts the window again.
 
 **The bytes are read at the call, once a run.** The loop reads the bytes
-of the files a rendered call carries, before the gate holds the call, so
-the hold counts every byte. It reads them through the store a root
-wires (`tools.attachments.AttachmentStoreInterface`), under the call's
-own session, so only that session's key opens them. A run keeps what it
+of the files a rendered call carries, before the gate holds the call. It
+reads them through the store a root wires
+(`tools.attachments.AttachmentStoreInterface`), under the call's own
+session, so only that session's key opens them. A run keeps what it
 read for its later calls, and each call keeps only the files it carries.
-A file the store cannot give, or whose bytes are not the size its
-placeholder holds, is in its place as the reason, and the call goes on.
+A file the store cannot give, whose bytes are not the size its
+placeholder holds or not of the type it names, or a PDF whose pages
+cannot be counted or are past the most its provider reads, is in its
+place as the reason, and the call goes on. A PDF's pages are counted
+from its bytes: its page objects, in the file and in its object streams.
 Reading adds no model call.
+
+**The hold counts a file at the most its provider bills for it.** Each
+provider's row names the most one image bills, whatever its size, and
+the most one page of a PDF bills. The gate holds an image at the first,
+a PDF at its pages times the second, and a text at its bytes, never a
+file's bytes as tokens. An image is held at 4,784 tokens on Anthropic,
+its high-resolution tier's most, and at 36,000 on OpenAI, which keeps an
+image's size up to 30,000 patches, at 1.2 tokens a patch, and refuses a
+larger one. A page's image is held at 1,568 tokens on Anthropic and
+3,000 on OpenAI. No provider names a ceiling for a page's text, so the
+engine holds it at 6,000 tokens, twice the densest page Anthropic
+documents: this one is a choice. A PDF is held to 100 pages, Anthropic's
+limit under a window of 1M tokens; OpenAI names none.
+
+**A file a provider refused is never sent again.** A call its provider
+refuses whole, as an invalid request or as past its window, before
+anything streamed, while it carries files, closes with those files named
+on its response (`ModelResponseHeader.refused_files`, with the
+refusal's kind). Every later render of the session shows each as the
+refusal, and the call is made once more without them. A refusal of a
+call that carries no file is answered by its kind, as before.
 
 **A tool's output may carry files.** An output that inherits `WithFiles`
 holds them apart from its text. Each is kept through the same store, as
@@ -61,9 +92,13 @@ nothing, so each file shows as the reason.
 - A step with an attached image or document reaches its model, on either
   provider, instead of failing its call.
 - Each call grows with the files it carries, up to its provider's bytes
-  for one call, and the gate holds those bytes. A session that keeps many
-  files in its window spends that on every call until a compaction folds
-  them.
+  for one call, and the gate holds each at the most its provider bills
+  for it. A session that keeps many files in its window spends that on
+  every call until a compaction folds them.
+- A small image is held at its provider's ceiling, many times what it
+  bills: 36,000 tokens for an icon on OpenAI. A page denser than 6,000
+  tokens of text bills past its hold; the gate records and alarms the
+  overshoot, as it does every one.
 - An adopter that attaches files implements the store beside its reader.
   A root that wires none still runs: its files show as the reason.
 - The reason a call shows for a file never echoes its media type or its
@@ -71,5 +106,8 @@ nothing, so each file shows as the reason.
   both as data, and a tool's refused file is named inside its result,
   which is data too.
 - A file past a provider's other limits, such as an image's dimensions
-  or a document's pages, still fails its call. The render does not read
-  the bytes, so it cannot judge them.
+  or an encrypted PDF, fails one call. The render does not read the
+  bytes, so it cannot judge them. The refusal marks it, and the call is
+  made once more without it, so it never ends a run.
+- A refusal marks every file its call carried, the ones that did not
+  cause it too: a session loses those files to a refusal they share.
